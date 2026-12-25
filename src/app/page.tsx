@@ -20,10 +20,7 @@ export default async function Home() {
         <ul className="space-y-2">
           {sites.map((site) => (
             <li key={site.slug}>
-              <Link
-                href={`/carte/${site.slug}`}
-                className={buttonClass("secondary", "w-full")}
-              >
+              <Link href={`/carte/${site.slug}`} className={buttonClass("secondary", "w-full")}>
                 {site.name}
                 <ArrowRight aria-hidden="true" />
               </Link>
