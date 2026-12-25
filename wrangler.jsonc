@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker name in the Cloudflare dashboard (Workers & Pages → locabey-editor).
+  "name": "locabey-editor",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "locabey-editor",
+      // Created with: npx wrangler d1 create locabey-editor --jurisdiction eu (EU jurisdiction)
+      "database_id": "c718ec92-9168-456f-819e-a7ec63c005fd",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // The address, editor.locabey.com, is set in the dashboard (Settings → Domains & Routes). Not here: `wrangler dev`
+  // would answer as if it were opened at that address.
+  "workers_dev": false,
+  // Builds of the other branches: no database, and never the one of the restaurants.
+  "previews": {},
+  // Secrets are set in the dashboard (Settings → Variables and Secrets); keep them on deploy.
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

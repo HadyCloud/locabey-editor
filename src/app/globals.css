@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Titles. */
+  --font-display: "Fraunces Variable", ui-serif, Georgia, "Times New Roman", serif;
+}
+
+/*
+ * Design tokens ("Bordeaux & crème", the look of Locabey): linen background, cream sections, white fields, bordeaux
+ * accents. Always light, whatever the device's setting. Text pairs are ≥ 4.5:1, field borders ≥ 3:1.
+ */
+:root {
+  color-scheme: light;
+  --font-app: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial,
+    sans-serif;
+  --canvas: #f1e9de;
+  --surface: #fcf8f1;
+  /* Inputs and secondary buttons: white paper on the cream sections. */
+  --field: #ffffff;
+  --surface-2: #f6efe5;
+  --surface-3: #ece2d5;
+  --line: #e3d7c7;
+  --line-strong: #9a8990;
+  --ink: #221a1e;
+  --ink-2: #4a3f44;
+  --muted: #695c62;
+  --brand: #8e2d50;
+  --brand-strong: #74233f;
+  --brand-soft: #f7e6ec;
+  --brand-ink: #7a2644;
+  --on-brand: #ffffff;
+  --focus: #8e2d50;
+  --gold: #e3c27a;
+  --gold-ink: #2a1a05;
+  --header-from: #6d203d;
+  --header-to: #a03c60;
+  --ok-soft: #e6f3ea;
+  --ok-ink: #1f6b45;
+  --ok-line: #b9dfc8;
+  --warn-soft: #fcf0d8;
+  --warn-ink: #87560a;
+  --warn-line: #efd49a;
+  --bad-soft: #fbe8e5;
+  --bad-ink: #a2302a;
+  --bad-line: #f0c3be;
+  --shadow-card-value: 0 1px 2px rgb(60 32 24 / 0.05), 0 10px 30px -14px rgb(90 44 34 / 0.2);
+  --shadow-pop-value: 0 1px 2px rgb(34 26 30 / 0.06), 0 24px 60px -20px rgb(46 10 24 / 0.55);
+}
+
+@theme inline {
+  --font-ui: var(--font-app);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-field: var(--field);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-on-brand: var(--on-brand);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-ink: var(--ok-ink);
+  --color-ok-line: var(--ok-line);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-line: var(--warn-line);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-ink: var(--bad-ink);
+  --color-bad-line: var(--bad-line);
+  --shadow-card: var(--shadow-card-value);
+  --shadow-pop: var(--shadow-pop-value);
+}
+
+/* In layers, so that Tailwind utilities can still override them. */
+@layer base {
+  html:has(.app-shell) {
+    background-color: var(--canvas);
+  }
+  .app-shell ::selection {
+    background-color: var(--brand-soft);
+    color: var(--brand-ink);
+  }
+  .app-shell :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .app-header :focus-visible,
+  .auth-backdrop :focus-visible {
+    outline-color: var(--gold);
+  }
+  .auth-backdrop .auth-card :focus-visible {
+    outline-color: var(--focus);
+  }
+}
+
+@layer components {
+  .app-shell {
+    min-height: 100dvh;
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-app);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Top bar: bordeaux with a soft golden light. */
+  .app-header {
+    background:
+      radial-gradient(120% 160% at 0% 0%, rgb(227 194 122 / 0.16), transparent 55%),
+      linear-gradient(115deg, var(--header-from), var(--header-to));
+    color: #ffffff;
+  }
+
+  /* Sign-in pages. */
+  .auth-backdrop {
+    background:
+      radial-gradient(56rem 36rem at 88% -12%, rgb(227 194 122 / 0.24), transparent 62%),
+      radial-gradient(48rem 34rem at -14% 112%, rgb(169 62 98 / 0.4), transparent 62%),
+      linear-gradient(150deg, var(--header-from), var(--header-to));
+  }
+}
