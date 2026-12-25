@@ -146,6 +146,19 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await expect(late.getByRole("heading", { name: "Lien expiré" })).toBeVisible();
   });
 
+  await test.step("clicked before the scripts run, a form leaves all the same, with nothing in the address", async () => {
+    const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+    await signIn(page, { ...CHEF, password: "un-autre-mot-de-passe" });
+    await expect(alertIn(page)).toHaveText("Email ou mot de passe incorrect.");
+    expect(new URL(page.url()).search).toBe("");
+    await signIn(page, CHEF);
+    await page.waitForURL("**/carte/maison-l");
+    // What asks for a confirmation waits.
+    await page.getByRole("link", { name: /Falafel/ }).click();
+    await expect(page.getByRole("button", { name: "Masquer (épuisé)" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Supprimer" })).toBeDisabled();
+  });
+
   await test.step("a new dish needs a photo; extras are optional", async () => {
     await resto.locator("#c-mezze").getByRole("link", { name: "Ajouter un plat" }).click();
     await resto.getByLabel("Nom", { exact: true }).fill("Moutabal");
