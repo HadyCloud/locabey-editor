@@ -13,6 +13,9 @@ const CHEF = { email: "chef@example.com", password: "motdepasse-carte-1" };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
 const alertIn = (page: Page) => page.locator("form [role=alert]");
+/** The tabs: a bar at the bottom of a phone, in the header elsewhere. */
+const tab = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: /^Navigation/ }).getByRole("link", { name });
 
 type Repo = { commits: { message: string; changed: string[]; author: string }[]; menu: Menu };
 
@@ -113,7 +116,7 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
   });
 
   await test.step("a new site; the test publication changes nothing but the version file", async () => {
-    await admin.getByRole("link", { name: "Sites" }).click();
+    await tab(admin, "Accueil").click();
     await admin.getByRole("link", { name: "Nouveau site" }).click();
     await admin.getByLabel("Nom du restaurant").fill("Maison L");
     await admin.getByLabel("Adresse du site").fill(`${GITHUB}/accueil`);
@@ -136,8 +139,8 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await expect(account.getByText("Pas encore activé")).toBeVisible();
     resto = await choosePassword(browser, link, CHEF.password);
     await resto.waitForURL("**/carte/maison-l");
-    const tabs = resto.getByRole("navigation", { name: "Navigation du restaurant" }).getByRole("link");
-    await expect(tabs).toHaveText(["Ma carte", "Historique"]);
+    // Their menu is their home.
+    await expect(tab(resto, "")).toHaveText(["Ma carte", "Historique"]);
     await admin.reload();
     await expect(account.getByText("Activé", { exact: true })).toBeVisible();
     // Only once.
@@ -316,7 +319,7 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
   });
 
   await test.step("back to the menu of the first day", async () => {
-    await resto.getByRole("link", { name: "Historique" }).click();
+    await tab(resto, "Historique").click();
     resto.once("dialog", (dialog) => dialog.accept());
     const origin = resto.locator("li", { hasText: "Carte d'origine" });
     await origin.getByRole("button", { name: "Revenir à cette version" }).click();
@@ -332,6 +335,44 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
       ["falafel", false],
       ["taboule", false],
     ]);
+  });
+
+  await test.step('on a phone, home is one tap away and "back" does not go through the forms again', async () => {
+    const phone = await newPage(browser, true);
+    await signIn(phone, ADMIN);
+    await phone.getByRole("link", { name: "Ouvrir la carte" }).click();
+    const categories = phone.getByRole("navigation", { name: "Catégories" });
+    await categories.getByRole("link", { name: "Boissons" }).click();
+    await expect(phone).toHaveURL(/#c-/);
+    // Two changes, the second one puts the price back.
+    const price = await phone.locator("#cola").innerText();
+    for (const typed of ["7", (/([\d,]+)\s€/.exec(price) ?? [])[1] ?? ""]) {
+      await phone.getByRole("link", { name: /Cola/ }).click();
+      await phone.getByLabel("Prix", { exact: true }).fill(typed);
+      await phone.getByRole("button", { name: "Enregistrer" }).click();
+      await phone.waitForURL(/\/maison-l#cola$/);
+      await expect(phone.locator("#cola")).toContainText(typed);
+      await expect(phone.locator("#cola")).toBeInViewport();
+    }
+    await expect(phone.getByText(/à publier/)).toHaveCount(0);
+    await phone.goBack();
+    await expect(phone.locator("#cola")).toHaveText(price, { useInnerText: true });
+    await phone.goBack();
+    await phone.waitForURL("**/admin");
+
+    // The tabs are there at the end of a long page too, but they do not throw away what was typed.
+    await phone.goto("/carte/maison-l/item/cola");
+    const name = phone.getByLabel("Nom", { exact: true });
+    await name.fill("Cola maison");
+    await phone.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(tab(phone, "")).toHaveText(["Accueil", "Ma carte", "Historique", "Fiche"]);
+    await expect(tab(phone, "Accueil")).toBeInViewport({ ratio: 1 });
+    phone.once("dialog", (dialog) => dialog.dismiss());
+    await tab(phone, "Accueil").click();
+    await expect(name).toHaveValue("Cola maison");
+    phone.once("dialog", (dialog) => dialog.accept());
+    await tab(phone, "Accueil").click();
+    await phone.waitForURL("**/admin");
   });
 
   await test.step("another restaurant sees nothing of this one", async () => {
@@ -369,7 +410,8 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await resto.goto("/");
     await resto.getByRole("link", { name: "Zaatar" }).click();
     await resto.waitForURL("**/carte/zaatar");
-    await expect(resto.getByRole("link", { name: "Changer de restaurant" })).toBeVisible();
+    await tab(resto, "Accueil").click();
+    await expect(resto.getByRole("heading", { name: "Choisir un restaurant" })).toBeVisible();
   });
 
   await test.step("a new password signs the account out everywhere else", async () => {

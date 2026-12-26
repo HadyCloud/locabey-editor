@@ -21,7 +21,7 @@ export function OrderEditor({
       return row ? rows.toSpliced(from, 1).toSpliced(to, 0, row) : rows;
     });
   return (
-    <ActionForm action={action} className="space-y-4">
+    <ActionForm action={action} confirmLeave className="space-y-4">
       <ol className="divide-y divide-line overflow-hidden rounded-[1.25rem] border border-line bg-surface shadow-card">
         {order.map((dish, i) => (
           <li key={dish.id} className="flex items-center gap-2 px-3 py-2 sm:px-4">

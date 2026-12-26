@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { RedirectType, redirect } from "next/navigation";
 import { type ActionState, fail, ok } from "@/lib/action-state";
 import type { User } from "@/lib/auth";
 import { type Change, type Choice, revertChange } from "@/menu/changes";
@@ -26,6 +26,11 @@ const str = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 const list = (data: FormData, key: string) => data.getAll(key).map(String);
 
 const refresh = (slug: string) => revalidatePath(`/carte/${slug}`, "layout");
+
+/** Back to the page a form was opened from, in place of the form in the history: see <OpenLink>. */
+function backTo(path: string): never {
+  redirect(path, RedirectType.replace);
+}
 
 type Edited = { ok: true; menu: Menu } | { ok: false; message: string };
 
@@ -72,7 +77,7 @@ export async function saveDishAction(
   });
   if (!result.ok) return fail(result.message);
   refresh(slug);
-  redirect(`/carte/${slug}#${result.id}`);
+  backTo(`/carte/${slug}#${result.id}`);
 }
 
 const HOME_PAGE =
@@ -106,7 +111,7 @@ export async function removeDishAction(
     return { ok: true, menu: removeDish(content, id) };
   });
   if (!result.ok) return fail(result.message);
-  redirect(`/carte/${slug}`);
+  backTo(`/carte/${slug}`);
 }
 
 export async function reorderAction(
@@ -122,7 +127,7 @@ export async function reorderAction(
       : { ok: false, message: "La carte a changé entre-temps : rechargez la page." };
   });
   if (!result.ok) return fail(result.message);
-  redirect(`/carte/${slug}#c-${category}`);
+  backTo(`/carte/${slug}#c-${category}`);
 }
 
 /** Puts one dish, or the order of a category, back as it is on the website. */
@@ -142,7 +147,7 @@ export async function revertAction(
 export async function discardAction(slug: string, _: ActionState, _data: FormData): Promise<ActionState> {
   const result = await edit(slug, ({ base }) => ({ ok: true, menu: base }));
   if (!result.ok) return fail(result.message);
-  redirect(`/carte/${slug}`);
+  backTo(`/carte/${slug}`);
 }
 
 /** The same dish was changed here and on GitHub: which version to keep, dish by dish. */
@@ -174,7 +179,7 @@ export async function publishAction(slug: string, _: ActionState, data: FormData
   });
   refresh(slug);
   if (!result.ok) return failure(result, user);
-  redirect(`/carte/${slug}`);
+  backTo(`/carte/${slug}`);
 }
 
 export async function publishAgainAction(

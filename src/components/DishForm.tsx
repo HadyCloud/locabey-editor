@@ -52,7 +52,7 @@ export function DishForm({
     ]);
 
   return (
-    <ActionForm action={action} className="space-y-4">
+    <ActionForm action={action} confirmLeave className="space-y-4">
       <Card className="space-y-5">
         {complete && (
           <PhotoField uploadUrl={uploadUrl} current={photoUrl} busy={uploading} onBusy={setUploading} />

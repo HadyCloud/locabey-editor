@@ -100,6 +100,13 @@
   .auth-backdrop .auth-card :focus-visible {
     outline-color: var(--focus);
   }
+  /* The tabs of a phone are on cream, not on the bordeaux of the header they belong to. */
+  @media (width < 40rem) {
+    .app-header nav :focus-visible {
+      outline-color: var(--focus);
+      outline-offset: -2px;
+    }
+  }
 }
 
 @layer components {
@@ -109,6 +116,18 @@
     color: var(--ink);
     font-family: var(--font-app);
     -webkit-tap-highlight-color: transparent;
+    /* Height of the bar of tabs at the bottom of the screen: phones only (Tailwind's max-sm). */
+    --tab-bar: 0rem;
+  }
+  @media (width < 40rem) {
+    .app-shell {
+      --tab-bar: calc(3.75rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* Sides of the page: a phone held sideways has its notch there. */
+  .gutter {
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
   }
 
   /* Top bar: bordeaux with a soft golden light. */

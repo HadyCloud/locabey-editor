@@ -39,7 +39,7 @@ export default async function PublishPage({ params }: { params: Promise<{ slug: 
       ) : changes.length === 0 ? (
         <Card className="text-center">
           <p className="text-ink-2">Aucun changement à mettre en ligne.</p>
-          <Link href={`/carte/${slug}`} className={buttonClass("primary", "mt-4")}>
+          <Link href={`/carte/${slug}`} replace className={buttonClass("primary", "mt-4")}>
             Revenir à la carte
           </Link>
         </Card>

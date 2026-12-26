@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { ActionForm, SubmitButton } from "@/components/forms";
+import { OpenLink } from "@/components/OpenLink";
 import { PublicationProgress } from "@/components/PublicationProgress";
 import { PUBLICATION_ERROR, publicationDate } from "@/components/publications";
 import { Badge, buttonClass, Card, cx, Notice, PageTitle } from "@/components/ui";
@@ -65,19 +66,22 @@ export default async function MenuPage({ params }: { params: Promise<{ slug: str
         <>
           <nav
             aria-label="Catégories"
-            className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+            className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-2 max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:bg-canvas sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
           >
             {menu.categories.map((c) => (
-              <a
+              // A move inside the page, not a new page: nothing to go back to.
+              <Link
                 key={c.id}
                 href={`#c-${c.id}`}
+                replace
+                prefetch={false}
                 className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-line bg-field px-4 text-sm font-semibold text-ink-2 hover:border-line-strong"
               >
                 {c.name.fr}
-              </a>
+              </Link>
             ))}
           </nav>
-          <div className="mt-6 space-y-8">
+          <div className="mt-4 space-y-8">
             {menu.categories.map((category) => (
               <CategorySection key={category.id} slug={slug} category={category} changes={changeOf} />
             ))}
@@ -86,16 +90,16 @@ export default async function MenuPage({ params }: { params: Promise<{ slug: str
       )}
 
       {changes.length > 0 && (
-        <div className="sticky bottom-4 z-10 mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-ink px-4 py-3 text-canvas shadow-pop">
+        <div className="sticky bottom-[calc(var(--tab-bar)+0.75rem)] z-10 mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-ink px-4 py-3 text-canvas shadow-pop">
           <p className="text-sm">
             <strong className="font-semibold">
               {changes.length} changement{changes.length > 1 ? "s" : ""}
             </strong>{" "}
             à publier
           </p>
-          <Link href={`${base}/publish`} className={buttonClass("primary", "min-h-10")}>
+          <OpenLink href={`${base}/publish`} className={buttonClass("primary", "min-h-10")}>
             Voir et publier
-          </Link>
+          </OpenLink>
         </div>
       )}
     </div>
@@ -154,22 +158,26 @@ function CategorySection({
 }) {
   const query = `?category=${category.id}`;
   return (
-    <section id={`c-${category.id}`} aria-labelledby={`t-${category.id}`} className="scroll-mt-32">
+    <section
+      id={`c-${category.id}`}
+      aria-labelledby={`t-${category.id}`}
+      className="scroll-mt-20 sm:scroll-mt-32"
+    >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id={`t-${category.id}`} className="font-display text-2xl font-semibold tracking-tight text-ink">
           {category.name.fr}{" "}
           <span className="font-sans text-sm font-normal text-muted">{category.items.length}</span>
         </h2>
         <div className="flex gap-2">
-          <Link href={`/carte/${slug}/new${query}`} className={buttonClass("secondary", "min-h-10")}>
+          <OpenLink href={`/carte/${slug}/new${query}`} className={buttonClass("secondary", "min-h-10")}>
             <Plus aria-hidden="true" />
             Ajouter un plat
-          </Link>
+          </OpenLink>
           {category.items.length > 1 && (
-            <Link href={`/carte/${slug}/order${query}`} className={buttonClass("ghost", "min-h-10 px-3")}>
+            <OpenLink href={`/carte/${slug}/order${query}`} className={buttonClass("ghost", "min-h-10 px-3")}>
               <ArrowUpDown aria-hidden="true" />
               Ordre
-            </Link>
+            </OpenLink>
           )}
         </div>
       </div>
@@ -218,8 +226,8 @@ function DishRow({
       </Badge>,
     );
   return (
-    <li id={item.id} className="scroll-mt-32">
-      <Link
+    <li id={item.id} className="scroll-mt-20 sm:scroll-mt-32">
+      <OpenLink
         href={`/carte/${slug}/item/${item.id}`}
         className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-surface-2 sm:px-4"
       >
@@ -255,7 +263,7 @@ function DishRow({
           ))}
         </span>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />
-      </Link>
+      </OpenLink>
     </li>
   );
 }

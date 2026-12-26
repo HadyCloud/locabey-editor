@@ -9,8 +9,13 @@ export const metadata: Metadata = {
   title: { default: "Locabey Editor", template: "%s · Locabey Editor" },
   robots: { index: false, follow: false },
 };
-// Browser bar on phones: same bordeaux as the top bar.
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#6d203d" };
+// Browser bar on phones: same bordeaux as the top bar. "cover" gives the room to leave under the tab bar on an iPhone.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#6d203d",
+};
 // Every page reads live data (D1) or the session: nothing is prerendered at build time.
 export const dynamic = "force-dynamic";
 

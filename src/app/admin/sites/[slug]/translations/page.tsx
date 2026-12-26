@@ -28,14 +28,14 @@ export default async function TranslationsPage({ params }: { params: Promise<{ s
   const tasks = draft ? translationTasks(draft.base) : [];
   return (
     <div className="mx-auto max-w-2xl">
-      <BackLink href={`/admin/sites/${slug}`}>{site.name}</BackLink>
+      <BackLink href={`/admin/sites/${slug}`}>Fiche</BackLink>
       <PageTitle>À traduire</PageTitle>
       {problem && <Notice tone="error">{problem}</Notice>}
       {!problem && tasks.length === 0 && (
         <Card className="text-center text-ink-2">Toute la carte est traduite.</Card>
       )}
       {tasks.length > 0 && (
-        <ActionForm action={publishTranslationsAction.bind(null, slug)} className="space-y-4">
+        <ActionForm action={publishTranslationsAction.bind(null, slug)} confirmLeave className="space-y-4">
           <p className="-mt-2 text-sm text-muted">
             Ces textes s&apos;affichent en français dans toutes les langues du site. Laissez vides ceux que
             vous traduirez plus tard.

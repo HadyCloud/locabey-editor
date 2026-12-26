@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { RedirectType, redirect } from "next/navigation";
 import { type ActionState, fail, ok } from "@/lib/action-state";
 import { createAccessLink, requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/env";
@@ -41,7 +41,7 @@ export async function createSiteAction(_: ActionState, data: FormData): Promise<
     return fail(`L'identifiant « ${slug} » est déjà pris : choisissez-en un autre.`);
   }
   revalidatePath("/admin", "layout");
-  redirect(`/admin/sites/${slug}?created=1`);
+  redirect(`/admin/sites/${slug}?created=1`, RedirectType.replace);
 }
 
 export async function updateSiteAction(slug: string, _: ActionState, data: FormData): Promise<ActionState> {
@@ -80,7 +80,7 @@ export async function publishTranslationsAction(
   const result = await publishTranslations(ctx, user.id, translations);
   revalidatePath("/", "layout");
   if (!result.ok) return fail(result.message);
-  redirect(`/admin/sites/${slug}`);
+  redirect(`/admin/sites/${slug}`, RedirectType.replace);
 }
 
 /* ---- Accounts of a site ---- */

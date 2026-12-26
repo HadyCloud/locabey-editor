@@ -1,9 +1,6 @@
-import { ArrowLeftRight, History, Shield, UtensilsCrossed } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { AppShell } from "@/components/AppShell";
-import { headerLinkClass, Monogram } from "@/components/brand";
-import { NavLink } from "@/components/NavLink";
+import { SiteShell } from "@/components/SiteShell";
+import type { User } from "@/lib/auth";
 import { db } from "@/lib/env";
 import { requireSite } from "@/sites/access";
 import { userSites } from "@/sites/members";
@@ -15,52 +12,18 @@ export async function generateMetadata({ params }: Props) {
   return { title: { default: site.name, template: `%s · ${site.name}` } };
 }
 
+/** The first page of this user, unless it is the menu itself. */
+async function homeOf(user: User): Promise<string | null> {
+  if (user.is_admin) return "/admin";
+  return (await userSites(db(), user.id)).length > 1 ? "/" : null;
+}
+
 /** The space of a restaurant: its menu, and the versions already published. */
-export default async function SiteLayout({ children, params }: Props) {
-  const { slug } = await params;
-  const { user, site } = await requireSite(slug);
-  const sites = user.is_admin ? [] : await userSites(db(), user.id);
-  const base = `/carte/${slug}`;
+export default async function MenuLayout({ children, params }: Props) {
+  const { user, site } = await requireSite((await params).slug);
   return (
-    <AppShell
-      user={user}
-      home={base}
-      icon={<Monogram name={site.name} />}
-      title={site.name}
-      links={
-        <>
-          {Boolean(user.is_admin) && (
-            <Link href={`/admin/sites/${slug}`} className={headerLinkClass}>
-              <Shield aria-hidden="true" />
-              Admin
-            </Link>
-          )}
-          {sites.length > 1 && (
-            <Link href="/" className={headerLinkClass}>
-              <ArrowLeftRight aria-hidden="true" />
-              Changer de restaurant
-            </Link>
-          )}
-        </>
-      }
-      navLabel="Navigation du restaurant"
-      nav={
-        <>
-          <NavLink
-            href={base}
-            exact
-            also={["item", "new", "order", "publish"].map((page) => `${base}/${page}`)}
-            icon={<UtensilsCrossed aria-hidden="true" />}
-          >
-            Ma carte
-          </NavLink>
-          <NavLink href={`${base}/history`} icon={<History aria-hidden="true" />}>
-            Historique
-          </NavLink>
-        </>
-      }
-    >
+    <SiteShell user={user} site={site} home={await homeOf(user)}>
       {children}
-    </AppShell>
+    </SiteShell>
   );
 }

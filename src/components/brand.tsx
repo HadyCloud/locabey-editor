@@ -2,9 +2,8 @@
 
 const GOLD = "#e3c27a";
 
-/** Ghost link of the bordeaux top bar (Admin, Changer de restaurant, Déconnexion). */
-export const headerLinkClass =
-  "inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white [&_svg]:size-4 [&_svg]:shrink-0";
+/** The name at the top left of the pages. */
+export const brandText = "truncate font-display text-xl font-semibold tracking-tight";
 
 export function BrandMark({ className }: { className?: string }) {
   return (

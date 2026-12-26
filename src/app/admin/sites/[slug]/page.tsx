@@ -1,6 +1,7 @@
 import { ArrowRight, ExternalLink, Languages } from "lucide-react";
 import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/forms";
+import { OpenLink } from "@/components/OpenLink";
 import { PublicationProgress } from "@/components/PublicationProgress";
 import { PUBLICATION_ERROR, PublicationBadge, publicationDate } from "@/components/publications";
 import { Badge, buttonClass, Card, Notice, PageTitle } from "@/components/ui";
@@ -44,7 +45,7 @@ export default async function SiteSheet({ params, searchParams }: Props) {
             )
           }
         >
-          {site.name}
+          Fiche
         </PageTitle>
         <a
           href={site.public_url}
@@ -74,11 +75,11 @@ export default async function SiteSheet({ params, searchParams }: Props) {
         <AccountsCard site={site} />
       </div>
 
-      <section className="space-y-4" aria-labelledby="fiche">
-        <h2 id="fiche" className="font-display text-2xl font-semibold tracking-tight text-ink">
-          Fiche du site
+      <section className="space-y-4" aria-labelledby="site">
+        <h2 id="site" className="font-display text-2xl font-semibold tracking-tight text-ink">
+          Informations du site
         </h2>
-        <ActionForm action={updateSiteAction.bind(null, slug)} className="space-y-4">
+        <ActionForm action={updateSiteAction.bind(null, slug)} confirmLeave className="space-y-4">
           <SiteFields site={site} />
           <SubmitButton pendingLabel="Enregistrement…">Enregistrer la fiche</SubmitButton>
         </ActionForm>
@@ -115,13 +116,13 @@ function MenuCard({ slug, menu, problem }: { slug: string; menu: Menu | null; pr
                 : "Tout est traduit"}
             </Badge>
             {toTranslate > 0 && (
-              <Link
+              <OpenLink
                 href={`/admin/sites/${slug}/translations`}
                 className={buttonClass("secondary", "min-h-10")}
               >
                 <Languages aria-hidden="true" />
                 Traduire
-              </Link>
+              </OpenLink>
             )}
           </div>
         </>

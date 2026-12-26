@@ -49,6 +49,10 @@ the only other service: the app sends no email.
 - **Privacy**: the repositories are often public, so commits carry no name and no email (who published is only in D1).
   Photos are resized in the browser, which drops their metadata, and refused by the server if some is left.
 - **Access**: every page and every action goes through `requireSite` or `requireAdmin`. Anyone else gets a 404.
+- **Never lost**: the tabs are on every page, a bar at the bottom of a phone, *Accueil* first. A page that is not a tab
+  starts with a `<BackLink>` to the one it was opened from, through an `<OpenLink>`. After a form, `redirect` with
+  `RedirectType.replace`, so that the phone's "back" does not go through the forms again. A form with a lot to type has
+  `confirmLeave`: it asks before a tab throws the text away.
 
 ## Local development
 
@@ -110,7 +114,7 @@ already installed on the machine.
 The website must read its menu from `content/carte.json`: see [docs/carte.md](docs/carte.md).
 
 1. *GitHub* tab → *Choisir les repos*: add its repository.
-2. *Sites* → **Nouveau site**: name, public address, repository, branch that Cloudflare deploys. Without a repository
+2. *Accueil* → **Nouveau site**: name, public address, repository, branch that Cloudflare deploys. Without a repository
    the website is only listed.
 3. **Tester la mise en ligne**, in its sheet: sends a commit that changes nothing for the visitors and shows whether it
    reaches the public website. If it does not, the project is not connected to the repository (Cloudflare → the project
