@@ -133,6 +133,12 @@ async function repoCall(gh: Github, repo: string, access: Access, path: string, 
   }
 }
 
+type GraphqlError = { type?: string; message: string };
+
+/** A missing file is an error for GitHub, next to the rest of the answer. */
+const isMissingFile = ({ type, message }: GraphqlError) =>
+  type === "NOT_FOUND" || message.startsWith("Could not resolve file");
+
 async function graphql<T>(gh: Github, repo: string, access: Access, query: string, variables: object) {
   const res = await repoCall(gh, repo, access, "/graphql", {
     method: "POST",
@@ -140,7 +146,7 @@ async function graphql<T>(gh: Github, repo: string, access: Access, query: strin
     // A publication carries its photos.
     timeout: 30_000,
   });
-  return (await res.json()) as { data?: T | null; errors?: { message: string }[] };
+  return (await res.json()) as { data?: T | null; errors?: GraphqlError[] };
 }
 
 /** The repositories the App can access ("owner/name"), by name. */
@@ -193,8 +199,9 @@ export async function readHead(gh: Github, repo: string, branch: string): Promis
   const [owner, name] = repo.split("/");
   const variables = { owner, name, ref: `refs/heads/${branch}`, path: MENU_PATH };
   const { data, errors } = await graphql<HeadData>(gh, repo, "read", HEAD_QUERY, variables);
-  if (errors?.length) throw new GithubError(422, `GitHub a répondu : ${errors[0]?.message}`);
   const target = data?.repository?.ref?.target;
+  const error = errors?.find((e) => !(target && isMissingFile(e)));
+  if (error) throw new GithubError(422, `GitHub a répondu : ${error.message}`);
   if (!target) throw new GithubError(404, `La branche « ${branch} » n'existe pas dans ${repo}.`);
   const file = target.file;
   if (!file) return { commit: target.oid, menu: null };

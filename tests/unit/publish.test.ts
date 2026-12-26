@@ -264,6 +264,17 @@ it("lets the menu be edited, not published, while GitHub is down", async () => {
   expect(await publish()).toMatchObject({ ok: true });
 });
 
+it("says what to do while the repository has no menu yet; the deployment can already be tested", async () => {
+  repo = github.add(`locabey/new-${count}`, { "src/index.ts": "// the website" });
+  ctx = { ...ctx, site: { ...ctx.site, repo: repo.name } };
+  expect(await openDraft(ctx)).toMatchObject({
+    draft: null,
+    problem: `${MENU_PATH} n'est pas encore sur la branche « main » du repo. Fusionnez la PR qui l'ajoute, puis rechargez cette page.`,
+  });
+  expect(await publishTest(ctx, ADMIN)).toMatchObject({ ok: true });
+  expect(repo.head.changed).toEqual([VERSION_PATH]);
+});
+
 it("reports a repository without a valid menu", async () => {
   repo.push({ [MENU_PATH]: "{}" });
   expect(await openDraft(ctx)).toMatchObject({ draft: null, problem: expect.stringContaining(MENU_PATH) });

@@ -62,8 +62,9 @@ export function Label({ className, ...props }: ComponentProps<"label">) {
   return <label className={cx("mb-1.5 block text-sm font-semibold text-ink", className)} {...props} />;
 }
 
+/** 16 px of text at least: below that, an iPhone zooms in when the field is touched, and stays zoomed in. */
 export const inputClass =
-  "block w-full min-h-11 rounded-xl border border-line-strong bg-field px-3 py-2 text-[0.95rem] text-ink placeholder:text-muted shadow-[inset_0_1px_2px_rgb(34_26_30/0.05)] transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand/15 focus:outline-none";
+  "block w-full min-h-11 rounded-xl border border-line-strong bg-field px-3 py-2 text-base text-ink placeholder:text-muted shadow-[inset_0_1px_2px_rgb(34_26_30/0.05)] transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand/15 focus:outline-none";
 
 export function Field({
   label,

@@ -197,7 +197,11 @@ export class FakeGithub {
           : null,
       };
       const ref = repo && v.ref === `refs/heads/${repo.branch}` ? { target } : null;
-      return { status: 200, body: { data: { repository: repo ? { ref } : null } } };
+      const errors = ref && !file && [noFile(v.path, ["repository", "ref", "target", "file"])];
+      return {
+        status: 200,
+        body: { data: { repository: repo ? { ref } : null }, ...(errors && { errors }) },
+      };
     }
     const { branch, expectedHeadOid, message, fileChanges } = v.input;
     const repo = this.repoOf(token, branch.repositoryNameWithOwner);
@@ -219,7 +223,11 @@ export class FakeGithub {
     const commit = repo.push(files, text, `${this.slug}[bot]`);
     const menu = commit.files.get(v.path);
     const done = { oid: commit.oid, file: menu ? { oid: blobId(menu) } : null };
-    return { status: 200, body: { data: { createCommitOnBranch: { commit: done } } } };
+    const errors = !menu && [noFile(v.path, ["createCommitOnBranch", "commit", "file"])];
+    return {
+      status: 200,
+      body: { data: { createCommitOnBranch: { commit: done } }, ...(errors && { errors }) },
+    };
   }
 
   private repoOf(token: Token, name: string): FakeRepo | undefined {
@@ -253,6 +261,12 @@ type Variables = {
 };
 type Answer = { status: number; body: unknown; type?: string; location?: string };
 const NOT_FOUND: Answer = { status: 404, body: { message: "Not Found" } };
+/** GitHub gives the rest of the answer, and an error for the file it does not have. */
+const noFile = (path: string, field: string[]) => ({
+  type: "NOT_FOUND",
+  path: field,
+  message: `Could not resolve file for path '${path}'.`,
+});
 const mime = (path: string) => (path.endsWith(".json") ? "application/json" : "image/jpeg");
 
 async function read(req: IncomingMessage): Promise<string> {

@@ -171,6 +171,12 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await resto.locator('input[type="file"]').setInputFiles(await picture(resto));
     await expect(resto.getByAltText("Aperçu du plat")).toBeVisible();
     await resto.getByRole("button", { name: "Ajouter un supplément" }).click();
+    // Under 16 px, an iPhone zooms in on the field and stays zoomed in.
+    const sizes = await resto
+      .locator("input:not([type=checkbox], [type=file]):visible, textarea:visible, select:visible")
+      .evaluateAll((fields) => fields.map((field) => Number.parseFloat(getComputedStyle(field).fontSize)));
+    expect(sizes.length).toBeGreaterThan(5);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
     await resto.getByLabel("Nom du supplément 1").fill("Pain pita");
     await resto.getByLabel("Prix du supplément 1").fill("1,50");
     await add.click();

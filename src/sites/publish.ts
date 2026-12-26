@@ -101,7 +101,11 @@ export async function openDraft(
     if (e instanceof GithubError) return opened({ problem: e.message });
     throw e;
   }
-  if (!head.menu) return opened({ problem: `Le repo n'a pas encore de fichier ${MENU_PATH}.` });
+  if (!head.menu) {
+    return opened({
+      problem: `${MENU_PATH} n'est pas encore sur la branche « ${site.branch} » du repo. Fusionnez la PR qui l'ajoute, puis rechargez cette page.`,
+    });
+  }
   const { blob, text } = head.menu;
   if (draft?.baseBlob === blob) {
     await touchDraft(db, site.id, now);
