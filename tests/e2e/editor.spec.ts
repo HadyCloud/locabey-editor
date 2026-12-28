@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import type { Menu } from "@/menu/format";
 
@@ -7,6 +9,8 @@ import type { Menu } from "@/menu/format";
  */
 
 const GITHUB = "http://localhost:4100";
+/** The one of scripts/e2e-server.ts. */
+const SESSION_SECRET = "e2e-only-session-secret-0123456789";
 const REPO = "locabey/maison-l";
 const ADMIN = { email: "admin@example.com", password: "motdepasse-admin-1" };
 const CHEF = { email: "chef@example.com", password: "motdepasse-carte-1" };
@@ -63,6 +67,19 @@ async function choosePassword(browser: Browser, link: string, password: string):
 }
 
 const status = async (page: Page, path: string) => (await page.request.get(path)).status();
+
+/** Makes the PDF of the tab "PDF", downloads it, and counts the photos in it. */
+async function imagesInPdf(page: Page): Promise<number> {
+  await page.getByRole("button", { name: "Générer le PDF" }).click();
+  await expect(page.getByText("Votre PDF est prêt.")).toBeVisible({ timeout: 60_000 });
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Télécharger" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^carte-maison-l-\d{4}-\d\d-\d\d\.pdf$/);
+  const pdf = readFileSync(await file.path(), "latin1");
+  expect(pdf).toMatch(/^%PDF-/);
+  return pdf.match(/\/Subtype\s*\/Image\b/g)?.length ?? 0;
+}
 
 /** A real picture, larger than what the website needs. */
 async function picture(page: Page) {
@@ -140,7 +157,7 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     resto = await choosePassword(browser, link, CHEF.password);
     await resto.waitForURL("**/carte/maison-l");
     // Their menu is their home.
-    await expect(tab(resto, "")).toHaveText(["Ma carte", "Historique"]);
+    await expect(tab(resto, "")).toHaveText(["Ma carte", "Historique", "PDF"]);
     await admin.reload();
     await expect(account.getByText("Activé", { exact: true })).toBeVisible();
     // Only once.
@@ -182,10 +199,12 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
     await resto.getByLabel("Nom du supplément 1").fill("Pain pita");
     await resto.getByLabel("Prix du supplément 1").fill("1,50");
+    await resto.getByLabel("Sésame").check();
     await add.click();
     await resto.waitForURL(/\/maison-l#moutabal-/);
     const row = resto.locator("li", { hasText: "Moutabal" });
     await expect(row.getByText("Nouveau")).toBeVisible();
+    await expect(row.getByRole("img", { name: "Allergènes : Sésame" })).toBeVisible();
     await expect(row).toBeInViewport();
     // Its photo is not in the repository yet; the one of the first dish is only there.
     const size = () => row.locator("img").evaluate((img) => (img as HTMLImageElement).naturalWidth);
@@ -217,6 +236,42 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await resto.getByRole("link", { name: /Houmous/ }).click();
     await expect(resto.getByText(/contactez Locabey/)).toBeVisible();
     await expect(resto.getByRole("button", { name: "Supprimer" })).toHaveCount(0);
+  });
+
+  await test.step("the menu to print: a real PDF, with the photos the restaurateur chooses", async () => {
+    await tab(resto, "PDF").click();
+    await expect(resto.getByText("4 changements ne sont pas encore en ligne")).toBeVisible();
+    await expect(resto.getByText("3 plats sans allergène coché")).toBeVisible();
+    // Falafel is hidden, the others have no photo.
+    const photos = resto.getByRole("checkbox");
+    const [houmous, moutabal] = [resto.getByLabel("Houmous"), resto.getByLabel("Moutabal")];
+    await expect(photos).toHaveCount(2);
+    await expect(moutabal).toBeChecked();
+    expect(await imagesInPdf(resto)).toBe(2);
+    await resto.getByRole("button", { name: "Tout désélectionner" }).click();
+    expect(await imagesInPdf(resto)).toBe(0);
+    await resto.getByRole("button", { name: "Tout sélectionner" }).click();
+    await expect(houmous).toBeChecked();
+    await houmous.uncheck();
+    await expect(resto.getByText("1 photo sur 2")).toBeVisible();
+    expect(await imagesInPdf(resto)).toBe(1);
+    // The choice is there the next time.
+    await tab(resto, "Ma carte").click();
+    await tab(resto, "PDF").click();
+    await expect(houmous).not.toBeChecked();
+    await expect(moutabal).toBeChecked();
+    // The browser that prints has no account: a key opens the photos to it, for a while.
+    const stranger = await newPage(browser);
+    const photo = (until: number, signed = until) => {
+      const key = createHmac("sha256", SESSION_SECRET).update(`photos:1:${signed}`).digest("hex");
+      return status(
+        stranger,
+        `/carte/maison-l/photo?path=public/images/houmous-480.jpg&until=${until}&key=${key}`,
+      );
+    };
+    const [past, soon] = [Date.now() - 1000, Date.now() + 60_000];
+    expect([await photo(soon), await photo(past), await photo(soon, past)]).toEqual([200, 404, 404]);
+    await tab(resto, "Ma carte").click();
   });
 
   await test.step("one publication, one commit, only the menu and its photos", async () => {
@@ -251,7 +306,11 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     expect(JSON.stringify(commit)).not.toContain("example.com");
     expect(dishes.map((d) => d.id)).toEqual(["houmous", "taboule", "falafel", added?.id]);
     expect(dishes[2]).toMatchObject({ hidden: true });
-    expect(added).toMatchObject({ prices: [{ amount: 950 }], addons: [{ amount: 150 }] });
+    expect(added).toMatchObject({
+      prices: [{ amount: 950 }],
+      addons: [{ amount: 150 }],
+      allergens: ["sesame"],
+    });
     await expect(resto.getByText(/Dernière mise en ligne le/)).toBeVisible({ timeout: 15_000 });
     await expect(resto.getByText(/à publier/)).toHaveCount(0);
   });
@@ -365,7 +424,7 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     const name = phone.getByLabel("Nom", { exact: true });
     await name.fill("Cola maison");
     await phone.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(tab(phone, "")).toHaveText(["Accueil", "Ma carte", "Historique", "Fiche"]);
+    await expect(tab(phone, "")).toHaveText(["Accueil", "Ma carte", "Historique", "PDF", "Fiche"]);
     await expect(tab(phone, "Accueil")).toBeInViewport({ ratio: 1 });
     phone.once("dialog", (dialog) => dialog.dismiss());
     await tab(phone, "Accueil").click();
@@ -392,11 +451,12 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await other.goto("/");
     await other.waitForURL("**/carte/zaatar");
 
-    const menuPages = ["", "/publish", "/history", "/new", "/item/falafel", "/order?category=mezze"];
+    const menuPages = ["", "/publish", "/history", "/pdf", "/new", "/item/falafel", "/order?category=mezze"];
     const files = ["/photo?path=public/images/houmous-480.jpg", "/status?id=1"];
     for (const path of [...menuPages, ...files]) {
       expect([path, await status(other, `/carte/maison-l${path}`)]).toEqual([path, 404]);
     }
+    expect((await other.request.post("/carte/maison-l/pdf/file", { form: {} })).status()).toBe(404);
     for (const path of ["", "/new", "/github", "/sites/zaatar", "/sites/zaatar/translations"]) {
       expect([path, await status(other, `/admin${path}`)]).toEqual([path, 404]);
     }

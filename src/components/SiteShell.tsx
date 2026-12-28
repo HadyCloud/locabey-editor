@@ -1,4 +1,4 @@
-import { ChevronRight, ClipboardList, History, House, UtensilsCrossed } from "lucide-react";
+import { ChevronRight, ClipboardList, History, House, Printer, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { User } from "@/lib/auth";
@@ -61,6 +61,9 @@ export function SiteShell({
               </NavLink>
               <NavLink href={`${menu}/history`} icon={<History aria-hidden="true" />}>
                 Historique
+              </NavLink>
+              <NavLink href={`${menu}/pdf`} icon={<Printer aria-hidden="true" />}>
+                PDF
               </NavLink>
             </>
           )}

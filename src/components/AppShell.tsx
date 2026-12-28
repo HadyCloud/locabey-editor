@@ -17,7 +17,7 @@ export function AppShell({
   user: User;
   /** Where we are, on the left of the header. */
   brand: ReactNode;
-  /** The tabs, four at most: <NavLink>. */
+  /** The tabs, five at most: <NavLink>. */
   nav: ReactNode;
   navLabel: string;
   children: ReactNode;

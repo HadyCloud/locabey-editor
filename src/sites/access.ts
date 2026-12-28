@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { requireAdmin, requireUser, type User } from "@/lib/auth";
-import { decryptSecret } from "@/lib/crypto";
-import { db, encryptionKey, env } from "@/lib/env";
+import { decryptSecret, hmac, safeEqual } from "@/lib/crypto";
+import { db, encryptionKey, env, sessionSecret } from "@/lib/env";
 import { GITHUB_API, type Github } from "./github";
 import { isMember } from "./members";
 import type { SiteContext } from "./publish";
@@ -35,6 +35,27 @@ export const requireSite = cache(
     return { user, site, ctx: await siteContext(site) };
   },
 );
+
+const PASS = 5 * 60 * 1000;
+const passKey = (site: Site, until: string) => hmac(sessionSecret(), `photos:${site.id}:${until}`);
+
+/**
+ * The browser that prints a menu is Cloudflare's: it has no account here. This, at the end of the address of a photo,
+ * opens the photos of this site to it, and nothing else, for five minutes.
+ */
+export async function photoPass(site: Site): Promise<string> {
+  const until = String(Date.now() + PASS);
+  return `&until=${until}&key=${await passKey(site, until)}`;
+}
+
+/** The site behind the address of a photo that ends with a `photoPass`. */
+export async function requirePhotoPass(slug: string, query: URLSearchParams): Promise<SiteContext> {
+  const site = await getSite(db(), slug);
+  const until = query.get("until") ?? "";
+  if (!site?.repo || !(Number(until) > Date.now())) notFound();
+  if (!safeEqual(query.get("key") ?? "", await passKey(site, until))) notFound();
+  return siteContext(site);
+}
 
 /** The site behind /admin/sites/[slug]. */
 export const requireSiteAdmin = cache(

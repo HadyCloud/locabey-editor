@@ -18,6 +18,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Makes the PDF of a menu (src/pdf). `wrangler dev` plays its part with a Chrome of its own.
+  "browser": { "binding": "BROWSER" },
   // The address, editor.locabey.com, is set in the dashboard (Settings → Domains & Routes). Not here: `wrangler dev`
   // would answer as if it were opened at that address.
   "workers_dev": false,

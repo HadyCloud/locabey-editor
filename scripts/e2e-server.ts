@@ -47,7 +47,9 @@ const server = spawn(
     `--persist-to=${PERSIST}`,
     ...Object.entries(VARS).flatMap(([k, v]) => ["--var", `${k}:${v}`]),
   ],
-  { stdio: "inherit" },
+  // The PDF comes from a real Chrome, which wrangler downloads the first time. As root (in a container), Chrome only
+  // starts without its sandbox: wrangler does that when CI is set.
+  { stdio: "inherit", env: { ...process.env, ...(process.getuid?.() === 0 && { CI: "1" }) } },
 );
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => server.kill(signal));
 server.on("exit", (code) => process.exit(code ?? 0));
