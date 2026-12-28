@@ -13,6 +13,7 @@ export const metadata = { title: "À traduire" };
 
 const KIND: Record<TextKind, string> = {
   category: "Catégorie",
+  note: "Phrase sous le titre",
   label: "Prix",
   name: "Nom",
   description: "Description",

@@ -67,6 +67,7 @@ export async function saveDishAction(
         price: amounts?.[i] ?? "",
       })),
       tags: list(data, "tag"),
+      allergens: list(data, "allergen"),
       photo,
     });
     if (saved.ok && newPhotos(base, saved.menu).length > MAX_NEW_PHOTOS) {

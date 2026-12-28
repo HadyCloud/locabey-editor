@@ -1,3 +1,4 @@
+import { ALLERGEN_KEYS, ALLERGENS } from "./allergens";
 import { type Addon, type Category, type Item, type Menu, type Price, pricesText, type Text } from "./format";
 import { formatAmount } from "./price";
 
@@ -89,10 +90,24 @@ function itemDetails(base: Menu, was: Place, now: Place): string[] {
     if (!had && has) details.push(`mention « ${name} » ajoutée`);
     if (had && !has) details.push(`mention « ${name} » retirée`);
   }
+  details.push(...allergenDetails(a, b));
   if (was.category.id !== now.category.id) details.push(`déplacé dans ${now.category.name.fr}`);
   // Only possible when going back to an older version: the rest of the dish is not editable here.
   if (!details.length && JSON.stringify(a) !== JSON.stringify(b)) details.push("traductions ou réglages");
   return details;
+}
+
+/** "allergènes ajoutés (gluten, lait)". */
+function allergenDetails(before: Item, after: Item): string[] {
+  const only = (a: Item, b: Item) =>
+    ALLERGEN_KEYS.filter((key) => a.allergens?.includes(key) && !b.allergens?.includes(key)).map((key) =>
+      ALLERGENS[key].fr.toLowerCase(),
+    );
+  const sentence = (names: string[], done: string) => {
+    const s = names.length > 1 ? "s" : "";
+    return names.length ? [`allergène${s} ${done}${s} (${names.join(", ")})`] : [];
+  };
+  return [...sentence(only(after, before), "ajouté"), ...sentence(only(before, after), "retiré")];
 }
 
 type Line = { name: string; amount: number };
@@ -280,9 +295,13 @@ const FIELDS: Record<FieldName, { label: string; show: (i: Item, tags?: Tags) =>
   },
   photo: { label: "Photo", show: (i) => i.photo?.large ?? "" },
   tags: { label: "Mentions", show: (i, tags) => (i.tags ?? []).map((tag) => tags?.[tag] ?? tag).join(", ") },
+  allergens: {
+    label: "Allergènes",
+    show: (i) => (i.allergens ?? []).map((key) => ALLERGENS[key].fr).join(", "),
+  },
   hidden: { label: "Visibilité", show: (i) => (i.hidden ? "masqué" : "visible") },
 };
-type FieldName = "name" | "description" | "prices" | "addons" | "photo" | "tags" | "hidden";
+type FieldName = "name" | "description" | "prices" | "addons" | "photo" | "tags" | "allergens" | "hidden";
 const FIELD_NAMES = Object.keys(FIELDS) as FieldName[];
 
 const view = (item: Item) => FIELD_NAMES.map((f) => FIELDS[f].show(item)).join("\n");
@@ -350,7 +369,11 @@ export function restoreDishes(current: Menu, old: Menu): Menu {
         if ((known.has(was.id) ? was.id : today?.category.id) !== category.id) return [];
         if (!today) return { ...item, featured: undefined };
         const { featured, site } = today.item;
-        return { ...item, featured, site, hidden: featured ? undefined : item.hidden };
+        // Forgetting an allergen is worse than listing one too many: those of both versions stay.
+        const allergens = ALLERGEN_KEYS.filter((key) =>
+          [item, today.item].some((version) => version.allergens?.includes(key)),
+        );
+        return { ...item, featured, site, allergens, hidden: featured ? undefined : item.hidden };
       });
       const kept = category.items.filter((i) => !then.has(i.id) && (i.featured || !former.has(category.id)));
       return { ...category, items: [...items, ...kept] };

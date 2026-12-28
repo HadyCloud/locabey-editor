@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ALLERGEN_KEYS } from "./allergens";
 import { PHOTO_DIR } from "./photos";
 import { formatAmount } from "./price";
 
@@ -14,6 +15,7 @@ export const LIMITS = {
   name: 100,
   description: 500,
   label: 60,
+  note: 300,
   addons: 20,
   dishes: 150,
   /** Cents. */
@@ -55,6 +57,8 @@ const itemSchema = z.strictObject({
     .optional(),
   /** Keys of the menu's `tags`. */
   tags: z.array(z.string()).optional(),
+  /** Those the restaurateur declared. None: not declared, which is not a promise that the dish has none. */
+  allergens: z.array(z.enum(ALLERGEN_KEYS)).optional(),
   /** Paths in the repository, 480 px and 1280 px wide or high at most. */
   photo: z.strictObject({ small: imagePath, large: imagePath }).optional(),
   /** Not shown on the website (sold out). */
@@ -68,6 +72,8 @@ const itemSchema = z.strictObject({
 const categorySchema = z.strictObject({
   id: z.string().regex(ID).max(80),
   name: text(LIMITS.name),
+  /** Holds for every dish of the category ("Prix à la pièce"). */
+  note: text(LIMITS.note).optional(),
   /** false: the website shows a plain list (drinks…). New dishes need no photo and no description there. */
   photos: z.boolean().optional(),
   /** Price lines of a new dish ("L · 30 cm", "XL · 36 cm"). Without it, a single price. */
@@ -144,7 +150,7 @@ export function translationsOf(text: Text): [lang: string, value: string][] {
   );
 }
 
-export type TextKind = "category" | "label" | "name" | "description" | "addon";
+export type TextKind = "category" | "note" | "label" | "name" | "description" | "addon";
 export type TextRef = { kind: TextKind; where: string; text: Text };
 
 /** Applies `change` to every text of the menu, in the order of the menu. */
@@ -154,6 +160,7 @@ export function mapTexts(menu: Menu, change: (ref: TextRef) => Text): Menu {
     categories: menu.categories.map((c) => ({
       ...c,
       name: change({ kind: "category", where: c.name.fr, text: c.name }),
+      ...(c.note && { note: change({ kind: "note", where: c.name.fr, text: c.note }) }),
       ...(c.priceLabels && {
         priceLabels: c.priceLabels.map((label) => change({ kind: "label", where: c.name.fr, text: label })),
       }),
@@ -181,6 +188,11 @@ export function mapTexts(menu: Menu, change: (ref: TextRef) => Text): Menu {
 function tidy(menu: Menu): Menu {
   const { languages, tags, site } = menu;
   const tagOrder = Object.keys(tags ?? {});
+  // Whatever the way a dish got both (an older version, a change on GitHub), the allergen wins.
+  const tagsOf = (i: Item) => {
+    const wrong = i.allergens?.includes("gluten") && glutenFreeTag(menu);
+    return tagOrder.filter((tag) => i.tags?.includes(tag) && tag !== wrong);
+  };
   const texts = mapTexts(menu, ({ text }) => tidyText(text, languages));
   return {
     version: 1,
@@ -190,6 +202,7 @@ function tidy(menu: Menu): Menu {
     categories: texts.categories.map((c) => ({
       id: c.id,
       name: c.name,
+      ...(c.note && { note: c.note }),
       ...(c.photos === false && { photos: false }),
       ...(c.priceLabels?.length && { priceLabels: c.priceLabels }),
       ...(c.site && { site: c.site }),
@@ -199,7 +212,8 @@ function tidy(menu: Menu): Menu {
         ...(i.description && { description: i.description }),
         prices: i.prices.map((p) => ({ ...(p.label && { label: p.label }), amount: p.amount })),
         ...(i.addons?.length && { addons: i.addons.map((a) => ({ name: a.name, amount: a.amount })) }),
-        ...(i.tags?.length && { tags: tagOrder.filter((tag) => i.tags?.includes(tag)) }),
+        ...(tagsOf(i).length && { tags: tagsOf(i) }),
+        ...(i.allergens?.length && { allergens: ALLERGEN_KEYS.filter((a) => i.allergens?.includes(a)) }),
         ...(i.photo && { photo: { small: i.photo.small, large: i.photo.large } }),
         ...(i.hidden && { hidden: true }),
         ...(i.featured && { featured: true }),
@@ -216,6 +230,10 @@ function tidyText(text: Text, languages: string[]): Text {
   if (stale.length) clean.stale = stale;
   return clean;
 }
+
+/** The mark "Sans gluten", when this website has one: a dish that lists gluten cannot carry it. */
+export const glutenFreeTag = (menu: Menu): string | undefined =>
+  Object.entries(menu.tags ?? {}).find(([, name]) => /^sans gluten$/i.test(name.trim()))?.[0];
 
 /** Whether the website shows photos in this category. */
 export const hasPhotos = (category: Category) => category.photos !== false;

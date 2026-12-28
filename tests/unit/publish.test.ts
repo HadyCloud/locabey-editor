@@ -119,6 +119,7 @@ it("publishes in a single commit the menu, its new photos and nothing else", asy
       prices: [{ label: "", value: "9,50" }],
       addons: [{ from: null, name: "Sauce", price: "1" }],
       tags: [],
+      allergens: [],
       photo: "abcd1234",
     });
     if (!result.ok) throw new Error(result.message);
@@ -298,6 +299,7 @@ it("publishes translations without the changes the restaurateur is still working
       prices: [{ label: "", value: "9" }],
       addons: [],
       tags: [],
+      allergens: [],
       photo: null,
     });
     return result.ok ? result.menu : menu;
@@ -336,6 +338,7 @@ it("goes back to an older version through a new publication", async () => {
       prices: [{ label: "", value }],
       addons: [],
       tags: [],
+      allergens: [],
       photo,
     });
     return result.ok ? result.menu : menu;

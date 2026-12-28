@@ -54,6 +54,9 @@ describe("carte.json", () => {
     );
     expect(problem(changed((m) => Object.assign(dish(m, 0, 1), { id: "cola" })))).toContain('id "cola"');
     expect(problem(changed((m) => Object.assign(dish(m, 0, 1), { tags: ["halal"] })))).toContain('"halal"');
+    expect(problem(changed((m) => Object.assign(dish(m, 0, 1), { allergens: ["halal"] })))).toContain(
+      "allergens.0",
+    );
     expect(problem(changed((m) => Object.assign(dish(m, 0, 1).name, { es: "Falafel" })))).toContain('"es"');
     expect(problem(changed((m) => Object.assign(dish(m, 0, 1).name, { stale: ["ar"] })))).toContain('"ar"');
     expect(problem(changed((m) => Object.assign(dish(m, 0, 1), { prices: [{ amount: 9.5 }] })))).toContain(
@@ -124,6 +127,7 @@ describe("translations", () => {
       name: { fr: "Menu midi" },
       prices: [{ label: { fr: "Part" }, amount: 900 }],
     });
+    Object.assign(m.categories[1] ?? {}, { note: { fr: "Pâte maison" } });
     m.categories[1]?.items.push({
       id: "margherita",
       name: { fr: "Margherita", en: "Margherita" },
@@ -140,6 +144,7 @@ describe("translations", () => {
         where: ["Falafel maison"],
         languages: [{ lang: "en", suggestion: { value: "Falafel", from: "former" } }],
       },
+      { kind: "note", fr: "Pâte maison", where: ["Pizzas"], languages: [{ lang: "en" }] },
       {
         kind: "label",
         fr: "XL · 36 cm",
@@ -155,11 +160,12 @@ describe("translations", () => {
     const { menu: result, applied } = applyTranslations(menu, [
       { kind: "name", fr: "Falafel maison", lang: "en", value: "Homemade falafel" },
       { kind: "label", fr: "Part", lang: "en", value: "Slice" },
+      { kind: "note", fr: "Pâte maison", lang: "en", value: "Homemade dough" },
       { kind: "name", fr: "Menu du midi", lang: "en", value: "Lunch menu" },
       // Already translated: not replaced from this page.
       { kind: "name", fr: "Houmous", lang: "en", value: "Houmous" },
     ]);
-    expect(applied).toBe(2);
+    expect(applied).toBe(3);
     const read = parseMenu(serializeMenu(result));
     if (!read.ok) throw new Error(read.error);
     expect(dish(read.menu, 0, 1).name).toEqual({ fr: "Falafel maison", en: "Homemade falafel" });
