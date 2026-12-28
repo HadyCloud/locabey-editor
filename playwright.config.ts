@@ -21,5 +21,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/login`,
     reuseExistingServer: false,
     timeout: 120_000,
+    // Lets wrangler close the Chrome that made the PDFs.
+    gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
   },
 });
