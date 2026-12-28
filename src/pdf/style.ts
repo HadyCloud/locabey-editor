@@ -25,6 +25,8 @@ export const STYLE = `
   padding: 0;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+  /* A font without a bold or an italic is printed as it is, not thickened or slanted by the browser. */
+  font-synthesis: none;
 }
 body { font: 8.6pt/1.4 var(--body); color: var(--ink); }
 svg[hidden] { display: none; }
@@ -36,8 +38,12 @@ h1, h2, h3 { font-weight: 600; text-wrap: balance; }
 .title { font: 600 12pt/1.4 var(--title); color: var(--accent); }
 .title em { font-style: normal; }
 
-.category { margin-bottom: 6mm; }
-.heading { break-after: avoid; break-inside: avoid; padding-bottom: 3mm; }
+/* A table, for its header: when a category goes on to the next page, its title comes back at the top. */
+.category { display: table; width: 100%; margin-bottom: 6mm; }
+.head { display: table-header-group; break-after: avoid; break-inside: avoid; }
+.heading { padding-bottom: 3mm; }
+/* Room for the accent of a capital ("À côté"): out of its line, at the top of a page, it is drawn on the page before. */
+.heading, .text { padding-top: .6mm; }
 .heading h2 { font: 600 17pt/1.2 var(--title); color: var(--accent); }
 .note { color: var(--muted); }
 .dishes { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5mm 10mm; }

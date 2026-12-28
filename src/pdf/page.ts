@@ -62,7 +62,7 @@ ${legend(allergens)}
 
 function categorySection(category: Category, tags: Record<string, string>, photo: (item: Item) => string) {
   return `<section class="category" id="${category.id}"${data(category.site)}>
-<header class="heading"><h2>${esc(category.name.fr)}</h2>${paragraph("note", category.note?.fr)}</header>
+<div class="head"><header class="heading"><h2>${esc(category.name.fr)}</h2>${paragraph("note", category.note?.fr)}</header></div>
 <div class="dishes">
 ${category.items.map((item) => dish(item, tags, photo(item))).join("\n")}
 </div>

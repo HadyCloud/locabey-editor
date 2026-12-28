@@ -32,7 +32,9 @@ The style comes after the common one, so it only says what changes. A good part 
 </header>
 <main>
   <section class="category" id="grillades">
-    <header class="heading"><h2>Grillades</h2><p class="note">Servies avec du riz et une salade</p></header>
+    <div class="head">
+      <header class="heading"><h2>Grillades</h2><p class="note">Servies avec du riz et une salade</p></header>
+    </div>
     <div class="dishes">
       <article class="dish">
         <img class="photo">
@@ -63,6 +65,8 @@ The style comes after the common one, so it only says what changes. A good part 
 
 - **Only what a dish has is there.** The restaurateur chooses the photos to print, so any dish can be without one:
   `.dish:not(:has(.photo))`, `.category:not(:has(.photo))`.
+- **`.head`** makes the title come back at the top of the next page when a category goes on there. Draw `.heading`,
+  inside it, and leave `.head` alone.
 - **Prices**: with several, each label comes before its amount ("XL 12 €"); a single price has it after ("18 € par
   personne").
 - **`site`**, on a category or a dish of `content/carte.json`, becomes `data-*` attributes: `{ "sizes": ["30 cm", "36
@@ -77,6 +81,8 @@ The style comes after the common one, so it only says what changes. A good part 
 - **Fonts** come from Google Fonts: `@import`, before anything else, with `display=block`. A sign they do not have, like
   ✦ or ◆, would take a font of the machine, and Cloudflare's is not yours: import it from `Noto Sans Symbols 2`, as the
   six styles do.
+- **What sticks out of its block**, like the accent of a capital in a tight line or the shadow of a photo, is drawn on
+  the page before or after when the block is at the edge of its page: leave it some room.
 - **Paper stays light**, even for a dark website: easier to read, and less ink. Try it in black and white too.
 - **No dish is cut in two**, and the legend never sits alone on a page: the common style does it, keep it so.
 - **Look at it** with every photo, with none, and with allergens on many dishes. All six are under 4 MB.
