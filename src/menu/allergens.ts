@@ -2,7 +2,8 @@
  * The 14 allergens a restaurant must announce (EU regulation 1169/2011, annex II), in the order of the law: their
  * key in content/carte.json, their name and their drawing. Each website copies this file as it is: see docs/carte.md.
  *
- * An icon never stands alone: the law asks for words, so the names must be readable from every page that shows icons.
+ * An icon never stands alone: the law asks for words, so the names must be readable from every page that shows icons,
+ * and ALLERGENS_NOTE with them.
  *
  * `icon`: an SVG path on a 24 × 24 grid, drawn as a line (no fill, round ends, 1.75 thick). Those of peanuts, celery,
  * mustard, sesame, sulphites and lupin are ours. The others come from Lucide (https://lucide.dev), © Lucide Icons and
@@ -109,5 +110,20 @@ export const ALLERGENS = {
   },
 } as const;
 
+export const ALLERGENS_TITLE = {
+  fr: "Allergènes",
+  en: "Allergens",
+  es: "Alérgenos",
+  ar: "مسببات الحساسية",
+} as const;
+
+/** No icon only means that nothing was declared. */
+export const ALLERGENS_NOTE = {
+  fr: "Un plat sans icône peut quand même contenir un allergène\u00a0: demandez à l'équipe.",
+  en: "A dish without icons may still contain an allergen: please ask the team.",
+  es: "Un plato sin iconos también puede contener un alérgeno: pregunte al equipo.",
+  ar: "قد يحتوي طبق بلا أيقونات أيضًا على مسببات للحساسية: يُرجى سؤال الفريق.",
+} as const;
+
 export type Allergen = keyof typeof ALLERGENS;
-export const ALLERGEN_KEYS = Object.keys(ALLERGENS) as Allergen[];
+export const ALLERGEN_KEYS = Object.keys(ALLERGENS) as [Allergen, ...Allergen[]];

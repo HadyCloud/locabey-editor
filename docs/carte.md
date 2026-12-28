@@ -26,6 +26,7 @@ Locabey Editor owns the format (`src/menu/format.ts`) and refuses a file with an
           "prices": [{ "amount": 650 }],
           "addons": [{ "name": { "fr": "Pain", "en": "Bread" }, "amount": 100 }],
           "tags": ["vegetarien"],
+          "allergens": ["sesame"],
           "photo": { "small": "public/images/houmous-480.jpg", "large": "public/images/houmous-1280.jpg" },
           "featured": true
         },
@@ -41,6 +42,7 @@ Locabey Editor owns the format (`src/menu/format.ts`) and refuses a file with an
     {
       "id": "grillades",
       "name": { "fr": "Grillades", "en": "Grill" },
+      "note": { "fr": "Servies avec du riz et une salade", "en": "Served with rice and salad" },
       "priceLabels": [{ "fr": "Seul", "en": "On its own" }, { "fr": "En menu", "en": "As a meal" }],
       "items": [
         {
@@ -71,10 +73,12 @@ Locabey Editor owns the format (`src/menu/format.ts`) and refuses a file with an
 | `tags` | The marks a dish can carry: key → French name. The restaurateur ticks them; the website translates them |
 | A text | French, and its translations. `stale`: the languages whose translation is the one of a former French text |
 | `id` | Lower case, digits and hyphens. Never changes, even when the name does |
+| `note` | On a category: a sentence that holds for all its dishes. The restaurateur cannot change it |
 | `photos: false` | A category without photos (drinks): a new dish there needs neither photo nor description |
 | `priceLabels` | The price lines offered for a new dish. Without it, a single price |
 | `prices` | In cents. `[]` when the price is not published. With several, each one has its `label`; a single price can have one too, as a note ("par personne") |
 | `addons` | What the customer can add to this dish by paying more |
+| `allergens` | The ones the restaurateur ticked, among the 14 of the law. Without it, nothing was declared: never a promise that there are none |
 | `photo` | Paths in the repository, 480 and 1280 px at most on the longest side |
 | `hidden` | Sold out |
 | `featured` | Shown on the home page: the restaurateur can change it, but neither hide nor delete it |
@@ -96,12 +100,17 @@ The restaurateur publishes on their own, so the pages must hold whatever comes:
    price goes in its own `<bdi>`: otherwise a French label mixes with the amounts.
 6. **Nothing is written twice**: the home page (`featured`), the counters and the data for Google (JSON-LD, with `<`
    escaped) all read this file.
-7. **Tests use a menu of their own.** One that names a real dish breaks the day the restaurateur removes it.
+7. **Allergens are words first.** The law asks for them in writing, so icons alone are not enough: touching those of
+   a dish shows their names, and the end of the menu lists all the ones in use, then says that a dish without icons
+   may still contain some. None of this shows as long as no dish has any.
+8. **Tests use a menu of their own.** One that names a real dish breaks the day the restaurateur removes it.
 
 ## The code to start from
 
 [`carte-schema.ts`](carte-schema.ts) is a model of the reader, tested here against the format. In a Next.js website,
-copy it to `src/content/` and add these files.
+copy it to `src/content/`, next to [`allergens.ts`](../src/menu/allergens.ts): the drawings and the names, which stay
+the same as here. They are in French, English, Spanish and Arabic; another language is added here first. Then add these
+files.
 
 `src/content/carte.ts`, what the pages import:
 
@@ -124,6 +133,70 @@ export function MenuText({ text, lang }: { text: Text; lang: string }) {
     <span lang="fr" dir="ltr">
       {menuText(text, lang)}
     </span>
+  );
+}
+```
+
+`src/components/Allergens.tsx`, the icons under the description of a dish, and what they mean under the last one:
+
+```tsx
+import { ALLERGEN_KEYS, ALLERGENS, ALLERGENS_NOTE, ALLERGENS_TITLE, type Allergen } from "@/content/allergens";
+import type { Dish } from "@/content/carte-schema";
+
+type Lang = keyof typeof ALLERGENS_TITLE;
+
+const Icon = ({ allergen }: { allergen: Allergen }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    className="size-[1.125rem] shrink-0"
+  >
+    <path d={ALLERGENS[allergen].icon} />
+  </svg>
+);
+
+/** Touching the icons shows their names. No script: it is a <details> with nothing but its <summary>. */
+export function DishAllergens({ dish, lang }: { dish: Dish; lang: Lang }) {
+  if (!dish.allergens.length) return null;
+  const names = dish.allergens.map((key) => ALLERGENS[key][lang]).join(", ");
+  return (
+    <details className="group">
+      <summary
+        aria-label={`${ALLERGENS_TITLE[lang]}: ${names}`}
+        className="-mx-2.5 flex w-fit cursor-pointer list-none flex-wrap gap-x-3 gap-y-1 px-2.5 py-2 [&::-webkit-details-marker]:hidden"
+      >
+        {dish.allergens.map((key) => (
+          <span key={key} title={ALLERGENS[key][lang]} className="flex items-center gap-1.5">
+            <Icon allergen={key} />
+            <span className="hidden group-open:inline">{ALLERGENS[key][lang]}</span>
+          </span>
+        ))}
+      </summary>
+    </details>
+  );
+}
+
+export function AllergenLegend({ dishes, lang }: { dishes: Dish[]; lang: Lang }) {
+  const used = ALLERGEN_KEYS.filter((key) => dishes.some((dish) => dish.allergens.includes(key)));
+  if (!used.length) return null;
+  return (
+    <section>
+      <h2>{ALLERGENS_TITLE[lang]}</h2>
+      <ul className="flex flex-wrap gap-x-6 gap-y-2">
+        {used.map((key) => (
+          <li key={key} className="flex items-center gap-2">
+            <Icon allergen={key} />
+            {ALLERGENS[key][lang]}
+          </li>
+        ))}
+      </ul>
+      <p>{ALLERGENS_NOTE[lang]}</p>
+    </section>
   );
 }
 ```
@@ -165,11 +238,12 @@ script).
    ```
 2. Start from the code above, and build the pages on a menu that has everything listed in *What the pages must cope
    with*. Look at them in every language, on a phone and on a computer.
-3. Connect the Worker to the repository: Cloudflare → the Worker → Settings → Builds. Every commit on the branch it
+3. Draw the menu to print, in the style of the website: [carte-pdf.md](carte-pdf.md).
+4. Connect the Worker to the repository: Cloudflare → the Worker → Settings → Builds. Every commit on the branch it
    deploys must put the website online, and that branch must accept commits made without a pull request. Give
    `wrangler.jsonc` the `name` of the Worker and a `previews` block, even empty: without them, the builds of the
    other branches (`wrangler preview`) can fail.
-4. Add the website to the editor: *Adding a website*, in the [README](../README.md).
+5. Add the website to the editor: *Adding a website*, in the [README](../README.md).
 
 ## A website that already has its menu in the code
 

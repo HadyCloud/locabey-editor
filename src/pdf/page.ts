@@ -1,4 +1,4 @@
-import { ALLERGEN_KEYS, ALLERGENS, type Allergen } from "@/menu/allergens";
+import { ALLERGEN_KEYS, ALLERGENS, ALLERGENS_NOTE, ALLERGENS_TITLE, type Allergen } from "@/menu/allergens";
 import type { Category, Item, Menu } from "@/menu/format";
 import { formatAmount } from "@/menu/price";
 import { STYLE } from "./style";
@@ -97,10 +97,8 @@ function dish(item: Item, tags: Record<string, string>, photo: string): string {
 /** An icon says nothing to who sees it for the first time, and the law asks for words. */
 function legend(allergens: Allergen[]): string {
   const list = allergens.map((key) => `<li>${icon(key)} ${ALLERGENS[key].fr}</li>`).join("");
-  return `<footer class="legend"><h2>Allergènes</h2>${list && `<ul>${list}</ul>`}<p>${
-    list
-      ? "Un plat sans icône peut quand même contenir un allergène : demandez à l'équipe."
-      : "Pour connaître ceux de chaque plat, demandez à l'équipe."
+  return `<footer class="legend"><h2>${ALLERGENS_TITLE.fr}</h2>${list && `<ul>${list}</ul>`}<p>${
+    list ? ALLERGENS_NOTE.fr : "Pour connaître ceux de chaque plat, demandez à l'équipe."
   }</p><p class="prices">Prix en euros, service compris.</p></footer>`;
 }
 

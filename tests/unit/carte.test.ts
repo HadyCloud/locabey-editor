@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { ALLERGEN_KEYS } from "@/menu/allergens";
 import { LIMITS, type Menu, parseMenu, serializeMenu } from "@/menu/format";
 import { photoPaths } from "@/menu/photos";
 import { carteSchema, menuText } from "../../docs/carte-schema";
@@ -46,6 +47,15 @@ describe("the reader of a new website", () => {
     expect(description && menuText(description, "en")).toBe("Pois chiches, tahini, citron");
   });
 
+  it("reads the sentence of a category and the allergens of a dish", () => {
+    expect(shown(menu()).map((c) => c.note?.fr)).toEqual([
+      undefined,
+      "Servies avec du riz et une salade",
+      undefined,
+    ]);
+    expect(shown(menu()).map((c) => c.items[0]?.allergens)).toEqual([["sesame"], [], []]);
+  });
+
   it("gives the address of the photos", () => {
     expect(shown(menu())[0]?.items[0]?.photo?.small).toBe("/images/houmous-480.jpg");
   });
@@ -59,6 +69,7 @@ describe("the reader of a new website", () => {
         prices: Array.from({ length: 10 }, () => ({ label: text(LIMITS.label), amount: LIMITS.amount })),
         addons: Array.from({ length: LIMITS.addons }, () => ({ name: text(LIMITS.name), amount: 1 })),
         tags: Object.keys(m.tags ?? {}),
+        allergens: ALLERGEN_KEYS,
         photo: photoPaths("ayran", "ab12cd34"),
       }),
     );
@@ -67,6 +78,7 @@ describe("the reader of a new website", () => {
     const written = JSON.parse(serializeMenu(read.menu));
     expect(shown(written).at(-1)?.items[0]).toMatchObject({
       name: { fr: "é".repeat(LIMITS.name) },
+      allergens: ALLERGEN_KEYS,
       photo: { large: "/carte-photos/ayran-ab12cd34-1280.jpg" },
     });
   });
@@ -80,5 +92,6 @@ describe("the reader of a new website", () => {
       problem(menu((m) => Object.assign(dish(m, "ayran"), { prices: [{ amount: 3.5 }] }))),
     ).toBeDefined();
     expect(problem(menu((m) => Object.assign(m, { tags: { halal: "Halal" } })))).toContain('"halal"');
+    expect(problem(menu((m) => Object.assign(dish(m, "ayran"), { allergens: ["noix"] })))).toBeDefined();
   });
 });
