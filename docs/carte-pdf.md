@@ -51,15 +51,20 @@ The style comes after the common one, so it only says what changes. A good part 
       </article>
     </div>
   </section>
-  <div class="end">
-    <section class="category">the last one</section>
-    <footer class="legend">
-      <h2>Allergènes</h2>
-      <ul><li><svg/> Moutarde</li></ul>
-      <p>Un plat sans icône peut quand même contenir un allergène…</p>
-      <p class="prices">Prix en euros, service compris.</p>
-    </footer>
-  </div>
+  <section class="category">
+    <div class="dishes">
+      <article class="dish">all the dishes of the last category but its last row</article>
+      <div class="last">
+        <article class="dish">its last row</article>
+        <footer class="legend">
+          <h2>Allergènes</h2>
+          <ul><li><svg/> Moutarde</li></ul>
+          <p>Un plat sans icône peut quand même contenir un allergène…</p>
+          <p class="prices">Prix en euros, service compris.</p>
+        </footer>
+      </div>
+    </div>
+  </section>
 </main>
 ```
 
@@ -84,5 +89,6 @@ The style comes after the common one, so it only says what changes. A good part 
 - **What sticks out of its block**, like the accent of a capital in a tight line or the shadow of a photo, is drawn on
   the page before or after when the block is at the edge of its page: leave it some room.
 - **Paper stays light**, even for a dark website: easier to read, and less ink. Try it in black and white too.
-- **No dish is cut in two**, and the legend never sits alone on a page: the common style does it, keep it so.
+- **No dish is cut in two**, and the legend never sits alone on a page: the last row of dishes goes with it, in `.last`.
+  The common style does it, keep it so.
 - **Look at it** with every photo, with none, and with allergens on many dishes. All six are under 4 MB.

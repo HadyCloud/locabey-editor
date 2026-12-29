@@ -35,8 +35,9 @@ export function menuPage({ name, menu, withoutPhoto, photoUrl, css }: Options): 
     item.photo && !withoutPhoto.has(item.id)
       ? `<img class="photo" src="${esc(photoUrl(item.photo.small))}" crossorigin="anonymous" alt="">`
       : "";
-  const sections = categories.map((c) => categorySection(c, menu.tags ?? {}, photo));
-  const last = sections.pop() ?? "";
+  const sections = categories.map((c, i) =>
+    categorySection(c, menu.tags ?? {}, photo, i === categories.length - 1 ? legend(allergens) : ""),
+  );
   return `<!doctype html>
 <html lang="fr">
 <head>
@@ -50,21 +51,24 @@ export function menuPage({ name, menu, withoutPhoto, photoUrl, css }: Options): 
 <header class="cover"><p class="logo">${esc(name)}</p><h1 class="title">La <em>carte</em></h1></header>
 <main>
 ${sections.join("\n")}
-<div class="end">
-${last}
-${legend(allergens)}
-</div>
 </main>
 <script>(${prepare})()</script>
 </body>
 </html>`;
 }
 
-function categorySection(category: Category, tags: Record<string, string>, photo: (item: Item) => string) {
+/** `after` goes under the dishes, in the same grid: see `prepare`. */
+function categorySection(
+  category: Category,
+  tags: Record<string, string>,
+  photo: (item: Item) => string,
+  after: string,
+) {
   return `<section class="category" id="${category.id}"${data(category.site)}>
 <div class="head"><header class="heading"><h2>${esc(category.name.fr)}</h2>${paragraph("note", category.note?.fr)}</header></div>
 <div class="dishes">
 ${category.items.map((item) => dish(item, tags, photo(item))).join("\n")}
+${after}
 </div>
 </section>`;
 }
@@ -122,10 +126,25 @@ const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const inStyle = (css: string) => css.replaceAll("</", "<\\/");
 
 /**
- * Runs in the page. Chrome puts a WebP in the PDF without compressing it, ten times heavier than a JPEG: every photo
- * becomes one. A photo that cannot be read is left out, the dish stays.
+ * Runs in the page.
+ *
+ * The last row of dishes goes in one block with the legend, so that neither the legend ends up alone on a page, nor a
+ * long last category has to start on a new one. Only the browser knows this row: the style decides of the columns.
+ *
+ * Chrome puts a WebP in the PDF without compressing it, ten times heavier than a JPEG: every photo becomes one. A photo
+ * that cannot be read is left out, the dish stays.
  */
 const prepare = `async () => {
+  const legend = document.querySelector(".legend");
+  if (legend) {
+    const dishes = [...legend.parentElement.querySelectorAll(".dish")];
+    const { top } = dishes.at(-1).getBoundingClientRect();
+    const row = dishes.filter((dish) => dish.getBoundingClientRect().bottom > top);
+    const last = document.createElement("div");
+    last.className = "last";
+    legend.before(last);
+    last.append(...row, legend);
+  }
   await Promise.all([...document.images].map(async (img) => {
     try {
       await img.decode();

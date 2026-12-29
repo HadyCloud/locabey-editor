@@ -50,9 +50,9 @@ it("puts the size before each price when there are several", () => {
   expect(words(page(() => ({ prices })))).toContain("Reine L 9 € XL 12 €");
 });
 
-it("explains the icons it shows, next to the last category", () => {
-  const end = page().split('<div class="end">')[1] ?? "";
-  expect(words(`<body>${end}`)).toMatch(/^ Boissons Cola 3,50 € Allergènes Sésame Un plat sans icône peut/);
+it("explains the icons it shows, under the last dishes", () => {
+  const end = page().split('<div class="dishes">').at(-1) ?? "";
+  expect(words(`<body>${end}`)).toMatch(/^ Cola 3,50 € Allergènes Sésame Un plat sans icône peut/);
   expect(page().match(/<symbol/g)).toHaveLength(1);
   expect(page()).toContain('aria-label="Allergènes : Sésame"');
   const none = words(page(() => ({ allergens: undefined })));

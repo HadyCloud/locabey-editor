@@ -78,8 +78,9 @@ h1, h2, h3 { font-weight: 600; text-wrap: balance; }
   .allergens { grid-column: 2; align-self: center; flex-wrap: nowrap; margin: 0 0 0 2mm; }
 }
 
-/* The legend never ends up alone on a page. */
-.end, .legend { break-inside: avoid; }
+/* The last row of dishes and the legend, on the same page. */
+.last { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; row-gap: inherit; break-inside: avoid; }
+.last .legend { grid-column: 1 / -1; margin: 2.5mm 0 0; }
 .legend { border-top: .2mm solid var(--line); padding-top: 3mm; font-size: 7.4pt; color: var(--muted); }
 .legend h2 { font: 600 10pt/1.4 var(--title); color: var(--ink); }
 .legend ul { display: flex; flex-wrap: wrap; gap: .8mm 4mm; list-style: none; padding: .8mm 0 1.2mm; }
