@@ -1,10 +1,12 @@
 import { randomCode } from "@/lib/crypto";
 import { slugify } from "@/lib/validation";
+import { ALLERGEN_KEYS } from "./allergens";
 import { withFrench } from "./changes";
 import {
   type Category,
   findCategory,
   findItem,
+  glutenFreeTag,
   hasPhotos,
   type Item,
   LIMITS,
@@ -27,6 +29,7 @@ export type DishInput = {
   /** `from`: position of the extra in the current dish, null for a new one. */
   addons: { from: number | null; name: string; price: string }[];
   tags: string[];
+  allergens: string[];
   /** Id of a photo just sent, or null to keep the current one. */
   photo: string | null;
 };
@@ -68,6 +71,12 @@ export function saveDish(base: Menu, draft: Menu, id: string | null, input: Dish
   const addons = readAddons(input, current);
   if (!addons.ok) return addons;
 
+  const tags = Object.keys(draft.tags ?? {}).filter((tag) => input.tags.includes(tag));
+  const allergens = ALLERGEN_KEYS.filter((allergen) => input.allergens.includes(allergen));
+  if (allergens.includes("gluten") && tags.some((tag) => tag === glutenFreeTag(draft))) {
+    return refuse("Ce plat est à la fois « Sans gluten » et avec du gluten : décochez l'un des deux.");
+  }
+
   if (complete && !current && !input.photo) return refuse("Ajoutez une photo du plat.");
   const itemId = current?.id ?? newDishId(name);
   const published = findItem(base, itemId)?.item;
@@ -81,7 +90,8 @@ export function saveDish(base: Menu, draft: Menu, id: string | null, input: Dish
     description: description ? text(current?.description, published?.description, description) : undefined,
     prices: prices.value,
     addons: addons.value,
-    tags: Object.keys(draft.tags ?? {}).filter((tag) => input.tags.includes(tag)),
+    tags,
+    allergens,
     ...(input.photo && { photo: photoPaths(itemId, input.photo) }),
   };
 

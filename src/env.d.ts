@@ -1,8 +1,10 @@
-import type { D1Database } from "@cloudflare/workers-types";
+import type { BrowserRun, D1Database } from "@cloudflare/workers-types";
 
 declare global {
   interface CloudflareEnv {
     DB: D1Database;
+    /** Cloudflare's own browser, which makes the PDF of the menu. */
+    BROWSER: BrowserRun;
     /** Base64, 32 bytes. Encrypts the private key of the GitHub App. */
     ENCRYPTION_KEY?: string;
     /** Long random string. Keys the HMAC of session and access link tokens. */

@@ -3,8 +3,10 @@
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import type { ActionState } from "@/lib/action-state";
+import { ALLERGEN_KEYS, ALLERGENS } from "@/menu/allergens";
 import type { Item, Text } from "@/menu/format";
 import { amountInput, priceLines } from "@/menu/price";
+import { AllergenIcon } from "./Allergens";
 import { ActionForm, SubmitButton } from "./forms";
 import { PhotoField } from "./PhotoField";
 import { buttonClass, Card, cx, Field, iconButtonClass, inputClass, SelectField, TextArea } from "./ui";
@@ -12,6 +14,10 @@ import { buttonClass, Card, cx, Field, iconButtonClass, inputClass, SelectField,
 export type CategoryChoice = { id: string; name: string; photos: boolean; priceLabels?: Text[] };
 
 type AddonRow = { key: number; from: number | ""; name: string; price: string };
+
+/** A checkbox and its name, coloured once checked. */
+const choiceClass =
+  "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line bg-field px-3 py-1.5 text-sm text-ink has-checked:border-brand has-checked:bg-brand-soft";
 
 /** Everything the restaurateur decides about a dish. Without `dish`: a new one. */
 export function DishForm({
@@ -128,16 +134,38 @@ export function DishForm({
         )}
       </Card>
 
+      <Card>
+        <fieldset>
+          <legend className="font-display text-xl font-semibold tracking-tight text-ink">Allergènes</legend>
+          <p className="mt-1 text-sm text-muted">
+            Cochez tous ceux de la recette, sauce et garniture comprises. Leurs icônes s&apos;affichent sur
+            votre site et sur la carte imprimée.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {ALLERGEN_KEYS.map((key) => (
+              <label key={key} className={cx(choiceClass, "leading-tight")}>
+                <input
+                  type="checkbox"
+                  name="allergen"
+                  value={key}
+                  defaultChecked={dish?.allergens?.includes(key)}
+                  className="size-4 shrink-0 accent-brand"
+                />
+                <AllergenIcon allergen={key} className="size-5" />
+                <span className="min-w-0">{ALLERGENS[key].fr}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </Card>
+
       <Card className="space-y-5">
         {Object.keys(tags).length > 0 && (
           <fieldset>
             <legend className="mb-1.5 text-sm font-semibold text-ink">Mentions</legend>
             <div className="flex flex-wrap gap-2">
               {Object.entries(tags).map(([id, name]) => (
-                <label
-                  key={id}
-                  className="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-line bg-field px-3 text-sm text-ink has-checked:border-brand has-checked:bg-brand-soft"
-                >
+                <label key={id} className={choiceClass}>
                   <input
                     type="checkbox"
                     name="tag"

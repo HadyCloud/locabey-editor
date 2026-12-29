@@ -2,7 +2,7 @@ import { z } from "zod";
 import { rateLimit } from "@/lib/rate-limit";
 import { isImagePath } from "@/menu/format";
 import { newPhotoId, photoOfPath, photoProblem } from "@/menu/photos";
-import { requireSite } from "@/sites/access";
+import { requirePhotoPass, requireSite } from "@/sites/access";
 import { GithubError, readFile } from "@/sites/github";
 import { getPhoto, insertPhoto } from "@/sites/queries";
 
@@ -14,12 +14,18 @@ const notFound = () => new Response(null, { status: 404, headers: { "Cache-Contr
 
 /** An image of the menu: waiting in the database, or already in the website's repository. */
 export async function GET(request: Request, { params }: Props): Promise<Response> {
-  const { ctx, site } = await requireSite((await params).slug);
-  const path = new URL(request.url).searchParams.get("path") ?? "";
+  const { slug } = await params;
+  const query = new URL(request.url).searchParams;
+  const printing = query.has("key");
+  const ctx = printing ? await requirePhotoPass(slug, query) : (await requireSite(slug)).ctx;
+  const { site } = ctx;
+  const path = query.get("path") ?? "";
   if (!isImagePath(path)) return notFound();
   const headers = {
     "Content-Type": MIME[path.split(".").at(-1)?.toLowerCase() ?? ""] ?? "image/jpeg",
     "Cache-Control": "private, max-age=86400",
+    // The page to print makes a lighter copy of its photos: it has to be allowed to read them.
+    ...(printing && { "Access-Control-Allow-Origin": "*" }),
   };
   const added = photoOfPath(path);
   const waiting = added && (await getPhoto(ctx.db, site.id, added.id, added.size));

@@ -23,6 +23,7 @@ function form(menu: Menu, id: string, change: Partial<DishInput> = {}): DishInpu
     prices: item.prices.map((p) => ({ label: p.label?.fr ?? "", value: String(p.amount / 100) })),
     addons: (item.addons ?? []).map((a, from) => ({ from, name: a.name.fr, price: String(a.amount / 100) })),
     tags: item.tags ?? [],
+    allergens: item.allergens ?? [],
     photo: null,
     ...change,
   };
@@ -35,6 +36,7 @@ const NEW: DishInput = {
   prices: [{ label: "", value: "9,50" }],
   addons: [],
   tags: [],
+  allergens: ["gluten"],
   photo: "abcd1234",
 };
 
@@ -145,12 +147,34 @@ describe("editing a dish", () => {
   });
 });
 
+describe("allergens", () => {
+  it("keeps the ones that were ticked, in the order of the law", () => {
+    const menu = edit(MENU, "houmous", { allergens: ["sesame", "gluten", "plutonium"] });
+    expect(findItem(menu, "houmous")?.item.allergens).toEqual(["gluten", "sesame"]);
+    same(edit(menu, "houmous", { allergens: ["sesame"] }), MENU);
+  });
+
+  it("never has a gluten-free dish with gluten", () => {
+    const both = { tags: ["sans-gluten"], allergens: ["gluten", "milk"] };
+    expect(refusal("falafel", form(MENU, "falafel", both))).toContain("Sans gluten");
+    expect(refusal("falafel", form(MENU, "falafel", { ...both, allergens: ["milk"] }))).toBeNull();
+    expect(refusal("falafel", form(MENU, "falafel", { ...both, tags: ["vege"] }))).toBeNull();
+
+    const mine = edit(MENU, "falafel", { allergens: ["gluten"] });
+    const theirs = edit(MENU, "falafel", { tags: ["vege", "sans-gluten"] });
+    const { menu, conflicts } = mergeMenus(MENU, mine, theirs);
+    expect(conflicts).toEqual([]);
+    same(menu, edit(MENU, "falafel", { allergens: ["gluten"], tags: ["vege"] }));
+  });
+});
+
 describe("list of changes", () => {
   it("says in French what will go online", () => {
     let menu = edit(MENU, "falafel", { prices: [{ label: "", value: "15" }], tags: ["vege"] });
     menu = setHidden(menu, "taboule", true);
     menu = removeDish(menu, "cola");
     menu = edit(menu, "reine", { category: "mezze", photo: "abcd1234", description: "Jambon" });
+    menu = edit(menu, "houmous", { allergens: ["gluten", "nuts"] });
     const added = save(menu, null, {
       ...NEW,
       category: "pizzas",
@@ -160,6 +184,7 @@ describe("list of changes", () => {
     if (!reordered) throw new Error("not reordered");
     expect(sentences(reordered)).toEqual([
       "Taboulé : masqué",
+      "Houmous : allergènes ajoutés (gluten, fruits à coque), allergène retiré (sésame)",
       "Falafel : prix 9\u00a0€ → 15\u00a0€, mention « Végétarien » ajoutée",
       "Reine : description modifiée, photo ajoutée, déplacé dans Mezzés",
       "Ordre changé dans Mezzés",
@@ -233,8 +258,16 @@ describe("the file changed on GitHub in the meantime", () => {
   });
 
   it("shows the marks by their name and the photos as images", () => {
-    const mine = edit(MENU, "houmous", { tags: ["sans-gluten"], photo: "aaaa1111" });
-    const theirs = edit(MENU, "houmous", { tags: ["vege", "sans-gluten"], photo: "bbbb2222" });
+    const mine = edit(MENU, "houmous", {
+      tags: ["sans-gluten"],
+      photo: "aaaa1111",
+      allergens: ["milk", "sesame"],
+    });
+    const theirs = edit(MENU, "houmous", {
+      tags: ["vege", "sans-gluten"],
+      photo: "bbbb2222",
+      allergens: ["nuts"],
+    });
     expect(mergeMenus(MENU, mine, theirs).conflicts[0]?.fields).toEqual([
       {
         label: "Photo",
@@ -243,6 +276,7 @@ describe("the file changed on GitHub in the meantime", () => {
         image: true,
       },
       { label: "Mentions", mine: "Sans gluten", theirs: "Végétarien, Sans gluten" },
+      { label: "Allergènes", mine: "Lait, Sésame", theirs: "Fruits à coque" },
     ]);
   });
 
@@ -304,6 +338,8 @@ describe("going back to an older version", () => {
     mezze.name = { fr: "Entrées" };
     const falafel = findItem(now, "falafel")?.item;
     if (falafel) Object.assign(falafel, { featured: true, prices: [{ amount: 1000 }] });
+    const houmous = findItem(now, "houmous")?.item;
+    if (houmous) houmous.allergens = ["milk"];
     now.categories.push({
       id: "desserts",
       name: { fr: "Desserts" },
@@ -318,5 +354,7 @@ describe("going back to an older version", () => {
     // On the home page today: it stays visible.
     expect(findItem(back, "falafel")?.item).toMatchObject({ prices: [{ amount: 900 }], featured: true });
     expect(findItem(back, "falafel")?.item.hidden).toBeUndefined();
+    // Forgetting an allergen is dangerous: those entered since, and those of that time.
+    expect(findItem(back, "houmous")?.item.allergens).toEqual(["milk", "sesame"]);
   });
 });

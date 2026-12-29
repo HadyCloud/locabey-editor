@@ -39,7 +39,11 @@ export function TranslationField({
       <Label htmlFor={id} className="first-letter:uppercase">
         {language}
       </Label>
-      {task.kind === "description" ? <textarea rows={2} {...common} /> : <input {...common} />}
+      {task.kind === "description" || task.kind === "note" ? (
+        <textarea rows={2} {...common} />
+      ) : (
+        <input {...common} />
+      )}
       {value !== quick && (
         <p className="mt-1.5 text-sm text-muted">
           {former ? (

@@ -2,6 +2,7 @@ import { ArrowUpDown, ChevronRight, ExternalLink, ImageIcon, Plus } from "lucide
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { AllergenIcons } from "@/components/Allergens";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { OpenLink } from "@/components/OpenLink";
 import { PublicationProgress } from "@/components/PublicationProgress";
@@ -252,6 +253,11 @@ function DishRow({
           </span>
           {item.description && (
             <span className="block truncate text-sm text-muted">{item.description.fr}</span>
+          )}
+          {item.allergens && (
+            <span className="block text-ink-2">
+              <AllergenIcons allergens={item.allergens} />
+            </span>
           )}
           {badges.length > 0 && <span className="mt-1 flex flex-wrap gap-1.5">{badges}</span>}
         </span>

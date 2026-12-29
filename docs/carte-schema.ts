@@ -7,6 +7,7 @@
  * file when the website is built, and turns it into what the pages show.
  */
 import { z } from "zod";
+import { ALLERGEN_KEYS } from "../src/menu/allergens.ts"; // In the website: "./allergens.ts", copied as it is.
 
 /** Marks the pages can show, translated with their other texts. The file lists in `tags` those a dish can carry. */
 const TAGS = ["vegetarien", "epice"] as const;
@@ -50,6 +51,8 @@ const dishSchema = z.object({
   prices: z.array(z.object({ label: text.optional(), amount })),
   addons: z.array(z.object({ name: text, amount })).default([]),
   tags: z.array(z.enum(TAGS)).default([]),
+  /** The ones the restaurateur declared. None is not a promise that there are none. */
+  allergens: z.array(z.enum(ALLERGEN_KEYS)).default([]),
   photo: z.object({ small: photo, large: photo }).optional(),
   /** Sold out: not shown. */
   hidden: z.boolean().default(false),
@@ -60,6 +63,8 @@ const dishSchema = z.object({
 const categorySchema = z.object({
   id,
   name: text,
+  /** Holds for all its dishes. */
+  note: text.optional(),
   /** false: a list without photos. */
   photos: z.boolean().default(true),
   // What only this website needs goes in `site`, on a category, a dish or the whole menu:

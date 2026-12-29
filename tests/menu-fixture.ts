@@ -1,6 +1,6 @@
 import type { Menu } from "@/menu/format";
 
-/** A small menu with one of everything: two languages, sizes, extras, tags, a plain list. */
+/** A small menu with one of everything: two languages, sizes, extras, tags, allergens, a note, a plain list. */
 export const MENU: Menu = {
   version: 1,
   languages: ["fr", "en"],
@@ -18,6 +18,7 @@ export const MENU: Menu = {
           prices: [{ amount: 850 }],
           addons: [{ name: { fr: "Pain", en: "Bread" }, amount: 150 }],
           tags: ["vege"],
+          allergens: ["sesame"],
           photo: { small: "public/images/houmous-480.jpg", large: "public/images/houmous.jpg" },
           featured: true,
           site: { pieces: 4 },
@@ -39,6 +40,7 @@ export const MENU: Menu = {
     {
       id: "pizzas",
       name: { fr: "Pizzas", en: "Pizzas" },
+      note: { fr: "Supplément fromage : 1 €", en: "Extra cheese: €1" },
       priceLabels: [
         { fr: "L · 30 cm", en: "L · 12 in" },
         { fr: "XL · 36 cm", en: "XL · 14 in" },

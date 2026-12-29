@@ -8,9 +8,9 @@ Cloudflare puts the website online again.
 Ma carte → draft (D1) → Publier → one commit → Cloudflare builds the website → online
 ```
 
-- **Restaurateur** (`/carte/<slug>`, phone-first): changes a dish (photo, name, description, prices, extras), adds,
-  hides (sold out), deletes or moves one, then publishes when ready and sees when it is online. *Historique* goes back
-  to an older version. Categories stay ours.
+- **Restaurateur** (`/carte/<slug>`, phone-first): changes a dish (photo, name, description, prices, extras,
+  allergens), adds, hides (sold out), deletes or moves one, then publishes when ready and sees when it is online.
+  *Historique* goes back to an older version, *PDF* prints the menu in the style of the website. Categories stay ours.
 - **Admin** (`/admin`, us): every website we make, its publications, its accounts, the texts to translate and the
   connection to GitHub.
 
@@ -25,12 +25,14 @@ the only other service: the app sends no email.
 | Path | What |
 |---|---|
 | `src/menu` | The menu, without any database or network: format of the file (`format.ts`), changes and merges (`edit.ts`, `changes.ts`), prices, photos, translations |
+| `src/pdf` | The menu as a page to print (`page.ts`) and its layout (`style.ts`) |
 | `src/sites` | The websites: SQL (`queries.ts`), accounts (`members.ts`), who can open what (`access.ts`), GitHub (`github.ts`, `connect.ts`), from the draft to the public website (`publish.ts`) |
 | `src/lib` | Sign-in, encryption, rate limits, access to the Cloudflare bindings |
 | `src/components` | Design ("Bordeaux & crème", tokens in `src/app/globals.css`) and forms |
 | `src/app` | The pages |
 | `migrations/` | D1 schema, applied on every deploy |
 | [`docs/carte.md`](docs/carte.md) | The file a website reads, and the code a new website starts from |
+| [`docs/carte-pdf.md`](docs/carte-pdf.md) | The style of the menu to print, one per website |
 
 ### Rules worth knowing
 
@@ -46,6 +48,12 @@ the only other service: the app sends no email.
   admin translates it (*Traduire*); the former translation is suggested. Prices never touch the translations.
 - **Limits**: a dish of the home page (`featured`) can be neither hidden nor deleted by the restaurateur; a price that
   moves by more than half has to be confirmed; 10 new photos per publication, 10 publications an hour.
+- **Allergens** are the ones the restaurateur ticks, never guessed by us. A dish without any may still contain some, so
+  every place that shows icons also gives their names and says so. Going back to an older version keeps those ticked
+  since.
+- **PDF**: a browser of Cloudflare ([Browser Run](https://developers.cloudflare.com/browser-run/)) prints the page of
+  `src/pdf`. It is not signed in: it reads the photos with a pass, for this website and five minutes. The free plan gives
+  ten minutes of browser a day and one PDF every ten seconds; past that, the app waits and tries once more.
 - **Privacy**: the repositories are often public, so commits carry no name and no email (who published is only in D1).
   Photos are resized in the browser, which drops their metadata, and refused by the server if some is left.
 - **Access**: every page and every action goes through `requireSite` or `requireAdmin`. Anyone else gets a 404.
@@ -80,7 +88,7 @@ pnpm cf:build && pnpm e2e                  # end to end on the Workers build, fr
 
 The end-to-end test follows a menu from the restaurateur's phone to the website, with a local stand-in for GitHub,
 Cloudflare's builds and the public website (`tests/fake-github.ts`). `PW_CHROMIUM=/path/to/chrome` uses a Chromium
-already installed on the machine.
+already installed on the machine. The PDF is a real one: wrangler downloads the Chrome that makes it, the first time.
 
 ## Deploy (Cloudflare, once)
 
