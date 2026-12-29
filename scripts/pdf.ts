@@ -29,7 +29,6 @@ const PHOTOS = "https://photos.invalid/";
 const html = menuPage({
   name,
   menu: read.menu,
-  withoutPhoto: new Set(),
   photoUrl: (path) => PHOTOS + path,
   css: existsSync(file(PDF_STYLE_PATH)) ? readFileSync(file(PDF_STYLE_PATH), "utf8") : null,
 });
@@ -45,6 +44,10 @@ await page.route(`${PHOTOS}**`, (route) =>
 );
 await page.setContent(html);
 await page.waitForSelector(READY);
+const planned = await page.$$eval(
+  ".category, .dishes",
+  (all) => 1 + all.filter((e) => getComputedStyle(e).breakBefore === "page").length,
+);
 const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
 await browser.close();
 
@@ -53,3 +56,5 @@ writeFileSync(`out/${name}.html`, html);
 writeFileSync(`out/${name}.pdf`, pdf);
 const pages = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length;
 console.log(`out/${name}.pdf: ${pages} pages, ${(pdf.length / 1024 / 1024).toFixed(1)} MB`);
+if (pages !== planned)
+  console.warn(`${planned} pages were planned: see docs/carte-pdf.md, "Where each page starts".`);

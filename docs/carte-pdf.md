@@ -1,9 +1,9 @@
 # The menu to print
 
-The *PDF* tab of the editor prints the menu on A4 paper, in French. The page is the same for every restaurant
-([`page.ts`](../src/pdf/page.ts), laid out by [`style.ts`](../src/pdf/style.ts)). What makes each one different is a
-stylesheet in the repository of its website, `content/carte-pdf.css`: the editor reads it each time, the website does
-not use it. Without it, the menu gets a plain look.
+The *PDF* tab of the editor prints the whole menu on A4 paper, in French, with its photos. The page is the same for
+every restaurant ([`page.ts`](../src/pdf/page.ts), with the look of [`style.ts`](../src/pdf/style.ts)). What makes each
+one different is a stylesheet in the repository of its website, `content/carte-pdf.css`: the editor reads it each time,
+the website does not use it. Without it, the menu gets a plain look.
 
 ## Drawing it
 
@@ -12,7 +12,7 @@ pnpm pdf ../new-website     # out/new-website.pdf, and the page it was made from
 ```
 
 It prints the menu, the photos and the style of that folder with the code of the editor. `PW_CHROMIUM=/path/to/chrome`
-uses a Chromium already installed.
+uses a Chromium already installed. It says so when the pages printed are not the ones that were planned (see below).
 
 Start from a website that looks a bit like the new one: `maison` (coloured bands, prices in pills), `zaatarlille`
 (photos in arches, a giant word behind the text), `route961` (checked borders, boxed prices), `lamagiedeparis` (gold
@@ -32,9 +32,7 @@ The style comes after the common one, so it only says what changes. A good part 
 </header>
 <main>
   <section class="category" id="grillades">
-    <div class="head">
-      <header class="heading"><h2>Grillades</h2><p class="note">Servies avec du riz et une salade</p></header>
-    </div>
+    <header class="heading"><h2>Grillades</h2><p class="note">Servies avec du riz et une salade</p></header>
     <div class="dishes">
       <article class="dish">
         <img class="photo">
@@ -51,31 +49,44 @@ The style comes after the common one, so it only says what changes. A good part 
       </article>
     </div>
   </section>
-  <section class="category">
-    <div class="dishes">
-      <article class="dish">all the dishes of the last category but its last row</article>
-      <div class="last">
-        <article class="dish">its last row</article>
-        <footer class="legend">
-          <h2>Allergènes</h2>
-          <ul><li><svg/> Moutarde</li></ul>
-          <p>Un plat sans icône peut quand même contenir un allergène…</p>
-          <p class="prices">Prix en euros, service compris.</p>
-        </footer>
-      </div>
-    </div>
-  </section>
+  <section class="category part" id="boissons">…</section>
+  <footer class="legend">
+    <h2>Allergènes</h2>
+    <ul><li><svg/> Moutarde</li></ul>
+    <p>Un plat sans icône peut quand même contenir un allergène…</p>
+    <p class="prices">Prix en euros, service compris.</p>
+  </footer>
 </main>
 ```
 
-- **Only what a dish has is there.** The restaurateur chooses the photos to print, so any dish can be without one:
-  `.dish:not(:has(.photo))`, `.category:not(:has(.photo))`.
-- **`.head`** makes the title come back at the top of the next page when a category goes on there. Draw `.heading`,
-  inside it, and leave `.head` alone.
+- **Only what a dish has is there**: `.dish:not(:has(.photo))`, `.category:not(:has(.photo))`.
 - **Prices**: with several, each label comes before its amount ("XL 12 €"); a single price has it after ("18 € par
   personne").
 - **`site`**, on a category or a dish of `content/carte.json`, becomes `data-*` attributes: `{ "sizes": ["30 cm", "36
   cm"] }` gives `data-sizes="30 cm · 36 cm"`, for a selector or for `content: attr(data-sizes)`.
+
+## Where each page starts
+
+[`layout.ts`](../src/pdf/layout.ts) decides it in the page, once the photos and the fonts are there, with four rules:
+
+- **Drinks start a new page, and so do alcoholic drinks** (`.part`). The name of the category tells: "Boissons",
+  "Cafés", "Vins"… "À côté & boissons" is not only drinks: it stays with the dishes. For a name that does not tell, like
+  "La cave", `"site": { "alcohol": true }` on the category does.
+- **No page is left half empty.** It tries the dishes at many sizes, from 88 % to 140 % (180 % for a list of drinks), and
+  keeps the size that fills the pages best. What is left goes between the rows, then into larger photos.
+- **A category stays whole when it can.** Otherwise it is cut between two rows, with at least two rows on each page, and
+  its title is not repeated.
+- **The legend** is at the bottom of the last page.
+
+For the style, this means:
+
+- **`--zoom`**, on each `.category`, is the size it got: 1 is the size of the stylesheet. Everything in it follows, so a
+  length that has to match something outside, like a band between the two sides of a frame, is divided by it:
+  `margin: 0 calc(6mm / var(--zoom, 1))`.
+- **`--photo`** is the size of the photos on that page, and of a `.dish::before`: the empty frame that stands for a photo
+  is drawn there.
+- **`--columns`** is the number of columns of a category that has only names and prices.
+- **Leave the page breaks alone**: no `break-before`, `break-after` or `break-inside`.
 
 ## What to watch
 
@@ -89,6 +100,5 @@ The style comes after the common one, so it only says what changes. A good part 
 - **What sticks out of its block**, like the accent of a capital in a tight line or the shadow of a photo, is drawn on
   the page before or after when the block is at the edge of its page: leave it some room.
 - **Paper stays light**, even for a dark website: easier to read, and less ink. Try it in black and white too.
-- **No dish is cut in two**, and the legend never sits alone on a page: the last row of dishes goes with it, in `.last`.
-  The common style does it, keep it so.
-- **Look at it** with every photo, with none, and with allergens on many dishes. All six are under 4 MB.
+- **Nothing is wider than the page**: Chrome would print all of it smaller.
+- **Look at it** with allergens on many dishes, and with a few dishes more or fewer. All six are under 4 MB.

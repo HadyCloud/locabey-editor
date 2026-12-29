@@ -238,28 +238,12 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await expect(resto.getByRole("button", { name: "Supprimer" })).toHaveCount(0);
   });
 
-  await test.step("the menu to print: a real PDF, with the photos the restaurateur chooses", async () => {
+  await test.step("the menu to print: a real PDF, with its photos", async () => {
     await tab(resto, "PDF").click();
     await expect(resto.getByText("4 changements ne sont pas encore en ligne")).toBeVisible();
     await expect(resto.getByText("3 plats sans allergène coché")).toBeVisible();
     // Falafel is hidden, the others have no photo.
-    const photos = resto.getByRole("checkbox");
-    const [houmous, moutabal] = [resto.getByLabel("Houmous"), resto.getByLabel("Moutabal")];
-    await expect(photos).toHaveCount(2);
-    await expect(moutabal).toBeChecked();
     expect(await imagesInPdf(resto)).toBe(2);
-    await resto.getByRole("button", { name: "Tout désélectionner" }).click();
-    expect(await imagesInPdf(resto)).toBe(0);
-    await resto.getByRole("button", { name: "Tout sélectionner" }).click();
-    await expect(houmous).toBeChecked();
-    await houmous.uncheck();
-    await expect(resto.getByText("1 photo sur 2")).toBeVisible();
-    expect(await imagesInPdf(resto)).toBe(1);
-    // The choice is there the next time.
-    await tab(resto, "Ma carte").click();
-    await tab(resto, "PDF").click();
-    await expect(houmous).not.toBeChecked();
-    await expect(moutabal).toBeChecked();
     // The browser that prints has no account: a key opens the photos to it, for a while.
     const stranger = await newPage(browser);
     const photo = (until: number, signed = until) => {

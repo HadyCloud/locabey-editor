@@ -28,7 +28,8 @@ export const STYLE = `
   /* A font without a bold or an italic is printed as it is, not thickened or slanted by the browser. */
   font-synthesis: none;
 }
-body { font: 8.6pt/1.4 var(--body); color: var(--ink); }
+/* geometricPrecision: the letters are as wide while the pages are planned as on paper, so the lines break at the same words. */
+body { font: 8.6pt/1.4 var(--body); color: var(--ink); text-rendering: geometricPrecision; }
 svg[hidden] { display: none; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 h1, h2, h3 { font-weight: 600; text-wrap: balance; }
@@ -38,20 +39,21 @@ h1, h2, h3 { font-weight: 600; text-wrap: balance; }
 .title { font: 600 12pt/1.4 var(--title); color: var(--accent); }
 .title em { font-style: normal; }
 
-/* A table, for its header: when a category goes on to the next page, its title comes back at the top. */
-.category { display: table; width: 100%; margin-bottom: 6mm; }
-.head { display: table-header-group; break-after: avoid; break-inside: avoid; }
+.category { margin-bottom: 6mm; zoom: var(--zoom, 1); }
+.part { break-before: page; }
+.heading { break-after: avoid; break-inside: avoid; }
 .heading { padding-bottom: 3mm; }
 /* Room for the accent of a capital ("À côté"): out of its line, at the top of a page, it is drawn on the page before. */
 .heading, .text { padding-top: .6mm; }
 .heading h2 { font: 600 17pt/1.2 var(--title); color: var(--accent); }
 .note { color: var(--muted); }
 .dishes { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5mm 10mm; }
-.category:not(:has(.photo, .description)) .dishes { grid-template-columns: repeat(3, 1fr); gap: 2.5mm 8mm; }
+.category:not(:has(.photo, .description)) .dishes { grid-template-columns: repeat(var(--columns, 3), 1fr); gap: 2.5mm 8mm; }
 
-.dish { display: flex; gap: 4mm; align-items: center; break-inside: avoid; }
+.dish { display: flex; gap: 4mm; align-items: center; min-width: 0; break-inside: avoid; }
 .category:not(:has(.photo)) .dish { align-items: flex-start; }
 .photo { flex: none; width: 19mm; height: 19mm; border-radius: 2.5mm; object-fit: cover; }
+.photo, .dish::before { zoom: var(--photo, 1); }
 .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .line { display: flex; align-items: baseline; gap: 2mm; }
 .line::before { content: ""; order: 1; flex: 1 0 3mm; border-bottom: .3mm dotted var(--line); }
@@ -78,10 +80,7 @@ h1, h2, h3 { font-weight: 600; text-wrap: balance; }
   .allergens { grid-column: 2; align-self: center; flex-wrap: nowrap; margin: 0 0 0 2mm; }
 }
 
-/* The last row of dishes and the legend, on the same page. */
-.last { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; row-gap: inherit; break-inside: avoid; }
-.last .legend { grid-column: 1 / -1; margin: 2.5mm 0 0; }
-.legend { border-top: .2mm solid var(--line); padding-top: 3mm; font-size: 7.4pt; color: var(--muted); }
+.legend { break-inside: avoid; border-top: .2mm solid var(--line); padding-top: 3mm; font-size: 7.4pt; color: var(--muted); }
 .legend h2 { font: 600 10pt/1.4 var(--title); color: var(--ink); }
 .legend ul { display: flex; flex-wrap: wrap; gap: .8mm 4mm; list-style: none; padding: .8mm 0 1.2mm; }
 .legend li { display: flex; align-items: center; gap: 1.2mm; color: var(--ink); }

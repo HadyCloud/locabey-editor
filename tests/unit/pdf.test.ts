@@ -5,7 +5,7 @@ import { MENU } from "../menu-fixture";
 type Dish = Menu["categories"][number]["items"][number];
 
 /** The page to print, with some dishes of the test menu changed. */
-function page(change: (dish: Dish) => Partial<Dish> = () => ({}), withoutPhoto: string[] = []): string {
+function page(change: (dish: Dish) => Partial<Dish> = () => ({}), css?: string): string {
   const menu = {
     ...MENU,
     categories: MENU.categories.map((c) => ({ ...c, items: c.items.map((d) => ({ ...d, ...change(d) })) })),
@@ -13,9 +13,8 @@ function page(change: (dish: Dish) => Partial<Dish> = () => ({}), withoutPhoto: 
   return menuPage({
     name: "Chez l'ami & fils",
     menu,
-    withoutPhoto: new Set(withoutPhoto),
     photoUrl: (path) => `https://editor.example/photo?path=${path}&key=1`,
-    css: ".logo { color: red }</style><script>",
+    css,
   });
 }
 
@@ -35,11 +34,39 @@ it("prints the dishes the website shows, with everything about them", () => {
   expect(text).not.toContain("Boissons");
 });
 
-it("shows the photos the restaurateur keeps", () => {
-  const photo = 'src="https://editor.example/photo?path=public/images/houmous-480.jpg&#38;key=1"';
-  expect(page()).toContain(photo);
-  expect(page(undefined, ["houmous"])).not.toContain("<img");
-  expect(words(page(undefined, ["houmous"]))).toContain("Houmous");
+it("shows the photos of the dishes", () => {
+  expect(page().match(/<img[^>]+>/g)).toEqual([
+    expect.stringContaining(
+      'src="https://editor.example/photo?path=public/images/houmous-480.jpg&#38;key=1"',
+    ),
+  ]);
+});
+
+it("starts a new page with the drinks, and one with the alcohol", () => {
+  const starts = (...names: string[]) => {
+    const categories = names.map((name, i) => ({
+      id: String(i),
+      name: { fr: name.replace("*", "") },
+      items: MENU.categories[0]?.items ?? [],
+      // The website can say it, whatever the name.
+      ...(name.endsWith("*") && { site: { alcohol: true } }),
+    }));
+    const html = menuPage({ name: "Essai", menu: { ...MENU, categories }, photoUrl: String });
+    const parts = [...html.matchAll(/<section class="category part" id="(\d+)"/g)];
+    return parts.map(([, i]) => names[Number(i)]);
+  };
+  expect(starts("Mezzés", "Boissons fraîches", "Cafés & thés", "Vins rouges", "Bières")).toEqual([
+    "Boissons fraîches",
+    "Vins rouges",
+  ]);
+  // Not the first one: it is under the cover.
+  expect(starts("Boissons", "Les vins", "Cocktails sans alcool", "Offres")).toEqual([
+    "Les vins",
+    "Cocktails sans alcool",
+  ]);
+  expect(starts("Mezzés", "Boissons", "La cave*")).toEqual(["Boissons", "La cave*"]);
+  // Not only drinks, or something else.
+  expect(starts("Mezzés", "À côté & boissons", "Vinaigrettes", "The Classics", "Thés")).toEqual(["Thés"]);
 });
 
 it("puts the size before each price when there are several", () => {
@@ -60,9 +87,10 @@ it("explains the icons it shows, under the last dishes", () => {
 });
 
 it("takes the menu as text, and the style as style", () => {
-  const html = page((d) => ({
-    name: { fr: d.id === "cola" ? "<img src=x onerror=alert(1)> & co" : d.name.fr },
-  }));
+  const html = page(
+    (d) => ({ name: { fr: d.id === "cola" ? "<img src=x onerror=alert(1)> & co" : d.name.fr } }),
+    ".logo { color: red }</style><script>",
+  );
   expect(html).toContain("&#60;img src=x onerror=alert(1)&#62; &#38; co");
   expect(html).toContain("<title>Carte Chez l&#39;ami &#38; fils</title>");
   expect(html).toContain(".logo { color: red }<\\/style><script>");

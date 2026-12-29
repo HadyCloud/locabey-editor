@@ -71,24 +71,6 @@ export async function listSites(db: D1Database): Promise<SiteRow[]> {
   return results;
 }
 
-/* ---- Menu to print ---- */
-
-/** The dishes printed without their photo. */
-export async function getWithoutPhoto(db: D1Database, siteId: number): Promise<Set<string>> {
-  const row = await db
-    .prepare("SELECT pdf_without_photo AS ids FROM sites WHERE id = ?")
-    .bind(siteId)
-    .first<{ ids: string }>();
-  return new Set(row ? (JSON.parse(row.ids) as string[]) : []);
-}
-
-export async function setWithoutPhoto(db: D1Database, siteId: number, ids: Set<string>): Promise<void> {
-  await db
-    .prepare("UPDATE sites SET pdf_without_photo = ? WHERE id = ?")
-    .bind(JSON.stringify([...ids]), siteId)
-    .run();
-}
-
 /* ---- Draft ---- */
 
 export type Draft = {

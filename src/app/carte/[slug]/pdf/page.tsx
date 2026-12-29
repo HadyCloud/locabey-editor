@@ -7,26 +7,17 @@ import { listChanges } from "@/menu/changes";
 import type { Item } from "@/menu/format";
 import { requireSite } from "@/sites/access";
 import { openDraft } from "@/sites/publish";
-import { getWithoutPhoto } from "@/sites/queries";
-import { photoUrl } from "../photo-url";
 
 export const metadata = { title: "PDF" };
 
 export default async function PdfPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { ctx, site } = await requireSite(slug);
-  const [{ draft, conflicts }, withoutPhoto] = await Promise.all([
-    openDraft(ctx),
-    getWithoutPhoto(ctx.db, site.id),
-  ]);
+  const { ctx } = await requireSite(slug);
+  const { draft, conflicts } = await openDraft(ctx);
   // Two versions of the same dish: which one to print has to be chosen first.
   if (conflicts.length) redirect(`/carte/${slug}/publish`);
   const base = `/carte/${slug}`;
-  const categories = (draft?.content.categories ?? []).map((c) => ({
-    ...c,
-    items: c.items.filter((item) => !item.hidden),
-  }));
-  const dishes = categories.flatMap((c) => c.items);
+  const dishes = (draft?.content.categories ?? []).flatMap((c) => c.items.filter((item) => !item.hidden));
   const changes = draft ? listChanges(draft.base, draft.content).length : 0;
   const noPrice = dishes.filter((d) => d.prices.length === 0);
   const noAllergen = dishes.filter((d) => !d.allergens);
@@ -65,10 +56,7 @@ export default async function PdfPage({ params }: { params: Promise<{ slug: stri
             : "Votre carte n'est pas disponible pour l'instant."}
         </Card>
       ) : (
-        <>
-          <p className="-mt-2 mb-4 text-sm text-muted">
-            Votre carte en PDF, au format A4, dans le style de votre site.
-          </p>
+        <div className="space-y-4">
           {toCheck.length > 0 && (
             <Notice tone="warn">
               <p className="font-semibold">À vérifier avant d&apos;imprimer</p>
@@ -79,20 +67,8 @@ export default async function PdfPage({ params }: { params: Promise<{ slug: stri
               </ul>
             </Notice>
           )}
-          <PdfForm
-            fileUrl={`${base}/pdf/file`}
-            categories={categories
-              .map((c) => ({
-                id: c.id,
-                name: c.name.fr,
-                dishes: c.items.flatMap(({ id, name, photo }) =>
-                  photo ? [{ id, name: name.fr, photo: photoUrl(slug, photo.small) }] : [],
-                ),
-              }))
-              .filter((c) => c.dishes.length > 0)}
-            withoutPhoto={[...withoutPhoto]}
-          />
-        </>
+          <PdfForm fileUrl={`${base}/pdf/file`} />
+        </div>
       )}
     </div>
   );
