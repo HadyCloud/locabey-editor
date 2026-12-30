@@ -1,6 +1,7 @@
 import { ALLERGEN_KEYS, ALLERGENS, ALLERGENS_NOTE, ALLERGENS_TITLE, type Allergen } from "@/menu/allergens";
 import type { Category, Item, Menu } from "@/menu/format";
 import { formatAmount } from "@/menu/price";
+import { LAYOUT } from "./layout";
 import { STYLE } from "./style";
 
 /**
@@ -17,26 +18,25 @@ type Options = {
   /** Name of the restaurant. */
   name: string;
   menu: Menu;
-  /** Dishes shown without their photo. */
-  withoutPhoto: ReadonlySet<string>;
   /** Address of a photo, from its path in the repository. */
   photoUrl: (path: string) => string;
   /** Content of PDF_STYLE_PATH. */
   css?: string | null;
 };
 
-export function menuPage({ name, menu, withoutPhoto, photoUrl, css }: Options): string {
+export function menuPage({ name, menu, photoUrl, css }: Options): string {
   const categories = menu.categories
     .map((c) => ({ ...c, items: c.items.filter((item) => !item.hidden) }))
     .filter((c) => c.items.length > 0);
   const dishes = categories.flatMap((c) => c.items);
   const allergens = ALLERGEN_KEYS.filter((key) => dishes.some((d) => d.allergens?.includes(key)));
   const photo = (item: Item) =>
-    item.photo && !withoutPhoto.has(item.id)
+    item.photo
       ? `<img class="photo" src="${esc(photoUrl(item.photo.small))}" crossorigin="anonymous" alt="">`
       : "";
+  const parts = categories.map((c) => partOf(c));
   const sections = categories.map((c, i) =>
-    categorySection(c, menu.tags ?? {}, photo, i === categories.length - 1 ? legend(allergens) : ""),
+    categorySection(c, menu.tags ?? {}, photo, i > 0 && parts[i] !== "dishes" && parts[i] !== parts[i - 1]),
   );
   return `<!doctype html>
 <html lang="fr">
@@ -51,24 +51,36 @@ export function menuPage({ name, menu, withoutPhoto, photoUrl, css }: Options): 
 <header class="cover"><p class="logo">${esc(name)}</p><h1 class="title">La <em>carte</em></h1></header>
 <main>
 ${sections.join("\n")}
+${legend(allergens)}
 </main>
 <script>(${prepare})()</script>
 </body>
 </html>`;
 }
 
-/** `after` goes under the dishes, in the same grid: see `prepare`. */
+/** Drinks start a new page, alcoholic ones too. "À côté & boissons" is not only drinks: it stays with the dishes. */
+function partOf({ name, site }: Category): "dishes" | "drinks" | "alcohol" {
+  // "Thé", without its accent, is also an English word: "The Classics".
+  const words = name.fr.toLowerCase().replace("thé", "thes").normalize("NFD").replace(/\p{M}/gu, "");
+  const starts = (list: string) => new RegExp(`^(?:(?:le|la|les|nos|notre|carte|des) )*(?:${list})s?\\b`).test(words);
+  if (site?.alcohol) return "alcohol";
+  if (words.includes("sans alcool")) return "drinks";
+  if (words.includes("alcool") || starts(ALCOHOL)) return "alcohol";
+  return starts(DRINKS) ? "drinks" : "dishes";
+}
+const ALCOHOL = "vin|biere|cocktail|champagne|aperitif|digestif|spiritueux|liqueur|whisky|rhum|arak";
+const DRINKS = "boisson|mocktail|soft|soda|jus|smoothie|milk[- ]?shake|cafe|thes|infusion|limonade|eaux?";
+
 function categorySection(
   category: Category,
   tags: Record<string, string>,
   photo: (item: Item) => string,
-  after: string,
+  newPart: boolean,
 ) {
-  return `<section class="category" id="${category.id}"${data(category.site)}>
-<div class="head"><header class="heading"><h2>${esc(category.name.fr)}</h2>${paragraph("note", category.note?.fr)}</header></div>
+  return `<section class="category${newPart ? " part" : ""}" id="${category.id}"${data(category.site)}>
+<header class="heading"><h2>${esc(category.name.fr)}</h2>${paragraph("note", category.note?.fr)}</header>
 <div class="dishes">
 ${category.items.map((item) => dish(item, tags, photo(item))).join("\n")}
-${after}
 </div>
 </section>`;
 }
@@ -128,23 +140,10 @@ const inStyle = (css: string) => css.replaceAll("</", "<\\/");
 /**
  * Runs in the page.
  *
- * The last row of dishes goes in one block with the legend, so that neither the legend ends up alone on a page, nor a
- * long last category has to start on a new one. Only the browser knows this row: the style decides of the columns.
- *
  * Chrome puts a WebP in the PDF without compressing it, ten times heavier than a JPEG: every photo becomes one. A photo
  * that cannot be read is left out, the dish stays.
  */
 const prepare = `async () => {
-  const legend = document.querySelector(".legend");
-  if (legend) {
-    const dishes = [...legend.parentElement.querySelectorAll(".dish")];
-    const { top } = dishes.at(-1).getBoundingClientRect();
-    const row = dishes.filter((dish) => dish.getBoundingClientRect().bottom > top);
-    const last = document.createElement("div");
-    last.className = "last";
-    legend.before(last);
-    last.append(...row, legend);
-  }
   await Promise.all([...document.images].map(async (img) => {
     try {
       await img.decode();
@@ -162,5 +161,6 @@ const prepare = `async () => {
     }
   }));
   await document.fonts.ready;
+  (${LAYOUT})();
   document.body.dataset.ready = "";
 }`;

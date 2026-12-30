@@ -5,36 +5,22 @@ import { menuPage, PDF_STYLE_PATH, READY } from "@/pdf/page";
 import { photoPass, requireSite } from "@/sites/access";
 import { GithubError, readFile } from "@/sites/github";
 import type { SiteContext } from "@/sites/publish";
-import { getDraft, getWithoutPhoto, setWithoutPhoto } from "@/sites/queries";
+import { getDraft } from "@/sites/queries";
 import { photoUrl } from "../../photo-url";
 
 const FAILED =
   "Le PDF n'a pas pu être créé. Réessayez dans un instant, et prévenez Locabey si cela continue.";
 
 /** The PDF of "Ma carte", as it is in the editor. An error is one sentence, in plain text. */
-export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+export async function POST(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { ctx, site } = await requireSite((await params).slug);
   const refuse = (message: string, status: number) =>
     new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   if (!(await rateLimit(ctx.db, `pdf:${site.id}`, 30, 60 * 60 * 1000))) {
     return refuse("Trop de PDF en une heure : réessayez un peu plus tard.", 429);
   }
-  const [form, draft, before] = await Promise.all([
-    request.formData(),
-    getDraft(ctx.db, site.id),
-    getWithoutPhoto(ctx.db, site.id),
-  ]);
+  const draft = await getDraft(ctx.db, site.id);
   if (!draft) return refuse(FAILED, 503);
-
-  // `dish`: the ones the form showed. Another one (hidden, or added since) stays as it was.
-  const [shown, ticked] = [form.getAll("dish"), form.getAll("photo")];
-  const dishes = draft.content.categories.flatMap((c) => c.items.filter((item) => item.photo));
-  const withoutPhoto = new Set(
-    dishes
-      .map((dish) => dish.id)
-      .filter((id) => (shown.includes(id) ? !ticked.includes(id) : before.has(id))),
-  );
-  await setWithoutPhoto(ctx.db, site.id, withoutPhoto);
 
   try {
     const [origin, pass, css] = await Promise.all([baseUrl(), photoPass(site), styleOf(ctx)]);
@@ -42,7 +28,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       menuPage({
         name: site.name,
         menu: draft.content,
-        withoutPhoto,
         photoUrl: (path) => `${origin}${photoUrl(site.slug, path)}${pass}`,
         css,
       }),

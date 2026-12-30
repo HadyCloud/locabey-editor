@@ -25,7 +25,7 @@ the only other service: the app sends no email.
 | Path | What |
 |---|---|
 | `src/menu` | The menu, without any database or network: format of the file (`format.ts`), changes and merges (`edit.ts`, `changes.ts`), prices, photos, translations |
-| `src/pdf` | The menu as a page to print (`page.ts`) and its layout (`style.ts`) |
+| `src/pdf` | The menu as a page to print (`page.ts`), its common look (`style.ts`), where each page starts (`layout.ts`) |
 | `src/sites` | The websites: SQL (`queries.ts`), accounts (`members.ts`), who can open what (`access.ts`), GitHub (`github.ts`, `connect.ts`), from the draft to the public website (`publish.ts`) |
 | `src/lib` | Sign-in, encryption, rate limits, access to the Cloudflare bindings |
 | `src/components` | Design ("Bordeaux & crème", tokens in `src/app/globals.css`) and forms |
