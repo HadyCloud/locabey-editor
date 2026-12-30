@@ -62,7 +62,8 @@ ${legend(allergens)}
 function partOf({ name, site }: Category): "dishes" | "drinks" | "alcohol" {
   // "Thé", without its accent, is also an English word: "The Classics".
   const words = name.fr.toLowerCase().replace("thé", "thes").normalize("NFD").replace(/\p{M}/gu, "");
-  const starts = (list: string) => new RegExp(`^(?:(?:le|la|les|nos|notre|carte|des) )*(?:${list})s?\\b`).test(words);
+  const starts = (list: string) =>
+    new RegExp(`^(?:(?:le|la|les|nos|notre|carte|des) )*(?:${list})s?\\b`).test(words);
   if (site?.alcohol) return "alcohol";
   if (words.includes("sans alcool")) return "drinks";
   if (words.includes("alcool") || starts(ALCOHOL)) return "alcohol";
