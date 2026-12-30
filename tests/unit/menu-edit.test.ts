@@ -6,7 +6,15 @@ import {
   restoreDishes,
   revertChange,
 } from "@/menu/changes";
-import { type DishInput, removeDish, reorder, saveDish, setHidden } from "@/menu/edit";
+import {
+  type AllergenTick,
+  type DishInput,
+  removeDish,
+  reorder,
+  saveDish,
+  setHidden,
+  tickAllergens,
+} from "@/menu/edit";
 import { findCategory, findItem, type Menu, serializeMenu } from "@/menu/format";
 import { priceLines } from "@/menu/price";
 import { MENU } from "../menu-fixture";
@@ -51,6 +59,14 @@ const refusal = (id: string | null, input: DishInput) => {
   const result = saveDish(MENU, MENU, id, input);
   return result.ok ? null : result.message;
 };
+function tick(menu: Menu, ...ticks: [id: string, allergen: AllergenTick["allergen"], on: boolean][]): Menu {
+  const result = tickAllergens(
+    menu,
+    ticks.map(([id, allergen, on]) => ({ id, allergen, on })),
+  );
+  if (!result.ok) throw new Error(result.message);
+  return result.menu;
+}
 const same = (a: Menu, b: Menu) => expect(serializeMenu(a)).toBe(serializeMenu(b));
 const ids = (menu: Menu, category: string) => findCategory(menu, category)?.items.map((i) => i.id);
 const sentences = (menu: Menu) => listChanges(MENU, menu).map(changeSentence);
@@ -168,7 +184,53 @@ describe("allergens", () => {
   });
 });
 
+describe("the table of allergens", () => {
+  it("changes the boxes it is given, and nothing else", () => {
+    const menu = tick(MENU, ["houmous", "milk", true], ["cola", "sulphites", true], ["gone", "milk", true]);
+    // What the dish already listed stays, whoever ticked it, even if it changed since the page was opened.
+    same(
+      menu,
+      edit(edit(MENU, "houmous", { allergens: ["milk", "sesame"] }), "cola", { allergens: ["sulphites"] }),
+    );
+    expect(findItem(tick(menu, ["houmous", "gluten", true]), "houmous")?.item.allergens).toEqual([
+      "gluten",
+      "milk",
+      "sesame",
+    ]);
+  });
+
+  it("leaves no trace of a box ticked by mistake", () => {
+    const menu = tick(MENU, ["falafel", "milk", true], ["houmous", "sesame", false]);
+    const back = tick(menu, ["falafel", "milk", false], ["houmous", "sesame", true]);
+    expect(listChanges(MENU, back)).toEqual([]);
+    same(back, MENU);
+    // The last word counts.
+    expect(listChanges(MENU, tick(MENU, ["cola", "soy", true], ["cola", "soy", false]))).toEqual([]);
+  });
+
+  it("does not tick gluten on a gluten-free dish", () => {
+    const menu = edit(MENU, "falafel", { tags: ["sans-gluten"] });
+    const gluten = (on: boolean) => tickAllergens(menu, [{ id: "falafel", allergen: "gluten", on }]);
+    expect(gluten(true)).toMatchObject({ ok: false, message: expect.stringContaining("« Falafel »") });
+    expect(gluten(false).ok).toBe(true);
+    expect(findItem(tick(menu, ["falafel", "milk", true]), "falafel")?.item.tags).toEqual(["sans-gluten"]);
+  });
+});
+
 describe("list of changes", () => {
+  it("tells apart the dishes that change by nothing but their allergens", () => {
+    let menu = tick(
+      MENU,
+      ["cola", "sulphites", true],
+      ["houmous", "sesame", false],
+      ["houmous", "milk", true],
+    );
+    menu = edit(menu, "falafel", { allergens: ["gluten"], tags: ["vege"] });
+    menu = removeDish(edit(menu, "reine", { description: "Jambon" }), "taboule");
+    const only = listChanges(MENU, menu).filter((c) => c.allergensOnly);
+    expect(only.map((c) => c.id)).toEqual(["houmous", "cola"]);
+  });
+
   it("says in French what will go online", () => {
     let menu = edit(MENU, "falafel", { prices: [{ label: "", value: "15" }], tags: ["vege"] });
     menu = setHidden(menu, "taboule", true);

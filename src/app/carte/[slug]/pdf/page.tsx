@@ -41,7 +41,10 @@ export default async function PdfPage({ params }: { params: Promise<{ slug: stri
   if (noAllergen.length > 0) {
     toCheck.push(
       <>
-        {count(noAllergen, "sans allergène coché")} : <Dishes base={base} dishes={noAllergen} />
+        {count(noAllergen, "sans allergène coché")} : <Dishes base={base} dishes={noAllergen} />{" "}
+        <Link href={`${base}/allergens`} className="font-semibold underline underline-offset-2">
+          Remplir le tableau
+        </Link>
       </>,
     );
   }

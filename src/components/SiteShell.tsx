@@ -1,4 +1,4 @@
-import { ChevronRight, ClipboardList, History, House, Printer, UtensilsCrossed } from "lucide-react";
+import { ChevronRight, ClipboardList, History, House, Printer, UtensilsCrossed, Wheat } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { User } from "@/lib/auth";
@@ -58,6 +58,9 @@ export function SiteShell({
                 icon={<UtensilsCrossed aria-hidden="true" />}
               >
                 Ma carte
+              </NavLink>
+              <NavLink href={`${menu}/allergens`} icon={<Wheat aria-hidden="true" />}>
+                Allergènes
               </NavLink>
               <NavLink href={`${menu}/history`} icon={<History aria-hidden="true" />}>
                 Historique

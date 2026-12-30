@@ -10,7 +10,8 @@ Ma carte → draft (D1) → Publier → one commit → Cloudflare builds the web
 
 - **Restaurateur** (`/carte/<slug>`, phone-first): changes a dish (photo, name, description, prices, extras,
   allergens), adds, hides (sold out), deletes or moves one, then publishes when ready and sees when it is online.
-  *Historique* goes back to an older version, *PDF* prints the menu in the style of the website. Categories stay ours.
+  *Allergènes* is a table of all the dishes, with a box for each of the 14 allergens. *Historique* goes back to an older
+  version, *PDF* prints the menu in the style of the website. Categories stay ours.
 - **Admin** (`/admin`, us): every website we make, its publications, its accounts, the texts to translate and the
   connection to GitHub.
 
@@ -50,7 +51,8 @@ the only other service: the app sends no email.
   moves by more than half has to be confirmed; 10 new photos per publication, 10 publications an hour.
 - **Allergens** are the ones the restaurateur ticks, never guessed by us. A dish without any may still contain some, so
   every place that shows icons also gives their names and says so. Going back to an older version keeps those ticked
-  since.
+  since. In the table a box is saved in the draft as soon as it is ticked, and reaches the website with the next
+  publication; a dish announced as gluten-free has no box for gluten.
 - **PDF**: a browser of Cloudflare ([Browser Run](https://developers.cloudflare.com/browser-run/)) prints the page of
   `src/pdf`. It is not signed in: it reads the photos with a pass, for this website and five minutes. The free plan gives
   ten minutes of browser a day and one PDF every ten seconds; past that, the app waits and tries once more.
@@ -60,7 +62,8 @@ the only other service: the app sends no email.
 - **Never lost**: the tabs are on every page, a bar at the bottom of a phone, *Accueil* first. A page that is not a tab
   starts with a `<BackLink>` to the one it was opened from, through an `<OpenLink>`. After a form, `redirect` with
   `RedirectType.replace`, so that the phone's "back" does not go through the forms again. A form with a lot to type has
-  `confirmLeave`: it asks before a tab throws the text away.
+  `confirmLeave`: it asks before a tab throws the text away. The table of allergens has no button to save: a box that
+  could not be saved stays ticked, says so, and leaves again when the network is back.
 
 ## Local development
 

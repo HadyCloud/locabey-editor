@@ -22,6 +22,8 @@ export type Change = {
   details: string[];
   /** Prices that move by more than half: the restaurateur confirms them before they go online. */
   jumps: string[];
+  /** A dish that changes by nothing but its allergens: their table makes dozens of them at once. */
+  allergensOnly?: boolean;
 };
 
 /** The changes that turn `base` into `next`, in the order of the menu. */
@@ -40,7 +42,9 @@ export function listChanges(base: Menu, next: Menu): Change[] {
       }
       const details = itemDetails(base, was, { item, category });
       if (details.length) {
-        changes.push({ kind: "edited", ...common, details, jumps: priceJumps(was.item.prices, item.prices) });
+        const allergensOnly = details.length === allergenDetails(was.item, item).length;
+        const jumps = priceJumps(was.item.prices, item.prices);
+        changes.push({ kind: "edited", ...common, details, jumps, allergensOnly });
       }
     }
     if (orderChanged(base, category)) {

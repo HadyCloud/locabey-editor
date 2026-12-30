@@ -1,6 +1,6 @@
 import { randomCode } from "@/lib/crypto";
 import { slugify } from "@/lib/validation";
-import { ALLERGEN_KEYS } from "./allergens";
+import { ALLERGEN_KEYS, type Allergen } from "./allergens";
 import { withFrench } from "./changes";
 import {
   type Category,
@@ -149,6 +149,33 @@ export const setHidden = (menu: Menu, id: string, hidden: boolean): Menu =>
 
 export const removeDish = (menu: Menu, id: string): Menu =>
   onItems(menu, (items) => items.filter((i) => i.id !== id));
+
+/** A box of the table of allergens. */
+export type AllergenTick = { id: string; allergen: Allergen; on: boolean };
+
+/** Ticks and unticks boxes of the table, whatever else each dish lists. A dish deleted since is left out. */
+export function tickAllergens(
+  menu: Menu,
+  ticks: AllergenTick[],
+): { ok: true; menu: Menu } | { ok: false; message: string } {
+  const glutenFree = glutenFreeTag(menu);
+  const wrong: string[] = [];
+  const ticked = onItems(menu, (items) =>
+    items.map((item) => {
+      const mine = ticks.filter((tick) => tick.id === item.id);
+      if (!mine.length) return item;
+      const has = new Set(item.allergens);
+      for (const { allergen, on } of mine) on ? has.add(allergen) : has.delete(allergen);
+      if (has.has("gluten") && item.tags?.some((tag) => tag === glutenFree)) wrong.push(item.name.fr);
+      const allergens = ALLERGEN_KEYS.filter((key) => has.has(key));
+      return { ...item, allergens: allergens.length ? allergens : undefined };
+    }),
+  );
+  if (!wrong.length) return { ok: true, menu: ticked };
+  return refuse(
+    `« ${wrong[0]} » porte la mention « Sans gluten » : enlevez-la dans sa fiche avant de cocher Gluten.`,
+  );
+}
 
 /** `ids`: the dishes of the category in their new order. Null when the list is not the same any more. */
 export function reorder(menu: Menu, categoryId: string, ids: string[]): Menu | null {

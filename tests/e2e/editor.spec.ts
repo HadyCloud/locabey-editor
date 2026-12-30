@@ -157,7 +157,7 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     resto = await choosePassword(browser, link, CHEF.password);
     await resto.waitForURL("**/carte/maison-l");
     // Their menu is their home.
-    await expect(tab(resto, "")).toHaveText(["Ma carte", "Historique", "PDF"]);
+    await expect(tab(resto, "")).toHaveText(["Ma carte", "Allergènes", "Historique", "PDF"]);
     await admin.reload();
     await expect(account.getByText("Activé", { exact: true })).toBeVisible();
     // Only once.
@@ -177,6 +177,9 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await page.getByRole("link", { name: /Falafel/ }).click();
     await expect(page.getByRole("button", { name: "Masquer (épuisé)" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Supprimer" })).toBeDisabled();
+    // A box ticked now would not be saved.
+    await tab(page, "Allergènes").click();
+    await expect(page.getByRole("checkbox", { name: "Falafel Gluten" })).toBeDisabled();
   });
 
   await test.step("a new dish needs a photo; extras are optional", async () => {
@@ -380,6 +383,71 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     ]);
   });
 
+  await test.step("the table of allergens: a box is saved as soon as it is ticked", async () => {
+    const box = (name: string) => resto.getByRole("checkbox", { name, exact: true });
+    const waiting = (changes: string) => expect(resto.getByText(`${changes} à publier`)).toBeVisible();
+    await resto.goto("/carte/maison-l/item/taboule");
+    await resto.getByLabel("Sans gluten").check();
+    await resto.getByRole("button", { name: "Enregistrer" }).click();
+    await resto.waitForURL(/\/maison-l#taboule/);
+    await tab(resto, "Allergènes").click();
+    await expect(box("Houmous Sésame")).toBeChecked();
+
+    // A whole category, without the dish announced as gluten-free; then as before.
+    const mezze = box("Mezzés Toute la catégorie Gluten");
+    await box("Falafel Gluten").check();
+    await waiting("2 changements");
+    await expect(mezze).toBeChecked({ indeterminate: true });
+    await mezze.check();
+    await expect(resto.getByText("Gluten : 1 plat coché.")).toBeVisible();
+    await waiting("3 changements");
+    await expect(box("Houmous Gluten")).toBeChecked();
+    await expect(box("Taboulé Gluten")).toHaveCount(0);
+    await resto.getByRole("button", { name: "Annuler" }).click();
+    await waiting("2 changements");
+    await expect(box("Houmous Gluten")).not.toBeChecked();
+    await expect(box("Falafel Gluten")).toBeChecked();
+
+    // "Back" does not show the pages as they were.
+    await resto.goBack();
+    await expect(resto.locator("#falafel").getByRole("img", { name: "Allergènes : Gluten" })).toBeVisible();
+    await resto.goForward();
+    await expect(box("Falafel Gluten")).toBeChecked();
+
+    // Without network the box stays ticked, and is saved once the network is back.
+    await resto.context().setOffline(true);
+    await box("Cola Sulfites").check();
+    await expect(resto.locator("main [role=alert]")).toContainText("Pas enregistré");
+    resto.once("dialog", (dialog) => dialog.dismiss());
+    await tab(resto, "Ma carte").click();
+    await expect(box("Cola Sulfites")).toBeChecked();
+    await resto.context().setOffline(false);
+    await waiting("3 changements");
+
+    // Even when the page is closed right after.
+    await box("Houmous Sésame").uncheck();
+    await box("Reine Lait").check();
+    await resto.goto("/carte/maison-l/publish");
+    await expect(async () => {
+      await resto.reload();
+      await expect(resto.getByText("Allergènes de 4 plats")).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    // The button to publish is not at the end of a long list.
+    await expect(resto.getByText("Allergène ajouté (sulfites)")).toBeHidden();
+    await expect(resto.getByRole("button", { name: "Publier sur mon site" })).toBeInViewport();
+    await resto.getByText("Allergènes de 4 plats").click();
+    await expect(resto.getByText("Allergène ajouté (sulfites)")).toBeVisible();
+    await resto.getByRole("button", { name: "Publier sur mon site" }).click();
+    await resto.waitForURL(/\/maison-l$/);
+    const { menu } = await repo({ deploy: true });
+    const allergens = menu.categories.flatMap((c) => c.items.map((d) => [d.id, d.allergens]));
+    expect(Object.fromEntries(allergens)).toEqual({
+      falafel: ["gluten"],
+      reine: ["milk"],
+      cola: ["sulphites"],
+    });
+  });
+
   await test.step('on a phone, home is one tap away and "back" does not go through the forms again', async () => {
     const phone = await newPage(browser, true);
     await signIn(phone, ADMIN);
@@ -408,7 +476,8 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     const name = phone.getByLabel("Nom", { exact: true });
     await name.fill("Cola maison");
     await phone.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(tab(phone, "")).toHaveText(["Accueil", "Ma carte", "Historique", "PDF", "Fiche"]);
+    const names = ["Accueil", "Ma carte", "Allergènes", "Historique", "PDF", "Fiche"];
+    await expect(tab(phone, "")).toHaveText(names);
     await expect(tab(phone, "Accueil")).toBeInViewport({ ratio: 1 });
     phone.once("dialog", (dialog) => dialog.dismiss());
     await tab(phone, "Accueil").click();
@@ -435,12 +504,15 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await other.goto("/");
     await other.waitForURL("**/carte/zaatar");
 
-    const menuPages = ["", "/publish", "/history", "/pdf", "/new", "/item/falafel", "/order?category=mezze"];
+    const tabs = ["", "/allergens", "/history", "/pdf"];
+    const forms = ["/publish", "/new", "/item/falafel", "/order?category=mezze"];
     const files = ["/photo?path=public/images/houmous-480.jpg", "/status?id=1"];
-    for (const path of [...menuPages, ...files]) {
+    for (const path of [...tabs, ...forms, ...files]) {
       expect([path, await status(other, `/carte/maison-l${path}`)]).toEqual([path, 404]);
     }
     expect((await other.request.post("/carte/maison-l/pdf/file", { form: {} })).status()).toBe(404);
+    const data = [{ id: "cola", allergen: "milk", on: true }];
+    expect((await other.request.post("/carte/maison-l/allergens/save", { data })).status()).toBe(404);
     for (const path of ["", "/new", "/github", "/sites/zaatar", "/sites/zaatar/translations"]) {
       expect([path, await status(other, `/admin${path}`)]).toEqual([path, 404]);
     }
