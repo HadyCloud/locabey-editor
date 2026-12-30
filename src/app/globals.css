@@ -237,6 +237,8 @@
     height: 100%;
     appearance: none;
     cursor: pointer;
+    /* Two boxes ticked one after the other are not a double tap, which zooms in. */
+    touch-action: manipulation;
   }
   .tick-table input:focus-visible {
     outline: none;

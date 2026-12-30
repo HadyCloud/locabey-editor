@@ -424,7 +424,17 @@ test("menu of the restaurateur → commit → website", async ({ browser }) => {
     await resto.context().setOffline(false);
     await waiting("3 changements");
 
-    // Even when the page is closed right after.
+    // Even when the page is closed before the end: the answer to the first box never comes, and a request that may
+    // not outlive the page is lost, as on a slow network.
+    await resto.evaluate(() => {
+      const { fetch } = window;
+      let first = true;
+      window.fetch = (...request) => {
+        const lost = first || !request[1]?.keepalive;
+        if (String(request[0]).endsWith("/save")) first = false;
+        return lost ? new Promise(() => {}) : fetch(...request);
+      };
+    });
     await box("Houmous Sésame").uncheck();
     await box("Reine Lait").check();
     await resto.goto("/carte/maison-l/publish");
