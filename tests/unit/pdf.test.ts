@@ -1,8 +1,6 @@
-import type { Menu } from "@/menu/format";
+import type { Category, Item as Dish } from "@/menu/format";
 import { menuPage } from "@/pdf/page";
 import { MENU } from "../menu-fixture";
-
-type Dish = Menu["categories"][number]["items"][number];
 
 /** The page to print, with some dishes of the test menu changed. */
 function page(change: (dish: Dish) => Partial<Dish> = () => ({}), css?: string): string {
@@ -18,6 +16,10 @@ function page(change: (dish: Dish) => Partial<Dish> = () => ({}), css?: string):
   });
 }
 
+/** The page to print a menu with these categories only. */
+const pageOf = (...categories: Category[]) =>
+  menuPage({ name: "Essai", menu: { ...MENU, categories }, photoUrl: String });
+
 /** What the reader sees of it. */
 const words = (html: string) =>
   html
@@ -27,46 +29,95 @@ const words = (html: string) =>
 
 it("prints the dishes the website shows, with everything about them", () => {
   const text = words(page((d) => ({ hidden: d.id === "falafel" || d.id === "cola" })));
-  expect(text).toContain("Mezzés Végétarien Houmous 8,50 € Pois chiches, tahini Pain +1,50 €");
+  expect(text).toContain("Mezzés Houmous 8,50 € Pois chiches, tahini Pain +1,50 € Végétarien");
   expect(text).toContain("Pizzas Supplément fromage : 1 € Reine 12 € L · 30 cm Jambon, champignons");
   expect(text).not.toContain("Falafel");
   // Nothing left in the category of the drinks.
   expect(text).not.toContain("Boissons");
 });
 
-it("shows the photos of the dishes", () => {
-  expect(page().match(/<img[^>]+>/g)).toEqual([
+it("shows the photos of the dishes, not those of the drinks", () => {
+  const photo = { small: "public/images/cola-480.jpg", large: "public/images/cola.jpg" };
+  expect(page((d) => (d.id === "cola" ? { photo } : {})).match(/<img[^>]+>/g)).toEqual([
     expect.stringContaining(
       'src="https://editor.example/photo?path=public/images/houmous-480.jpg&#38;key=1"',
     ),
   ]);
 });
 
-it("starts a new page with the drinks, and one with the alcohol", () => {
-  const starts = (...names: string[]) => {
-    const categories = names.map((name, i) => ({
-      id: String(i),
-      name: { fr: name.replace("*", "") },
-      items: MENU.categories[0]?.items ?? [],
-      // The website can say it, whatever the name.
-      ...(name.endsWith("*") && { site: { alcohol: true } }),
-    }));
-    const html = menuPage({ name: "Essai", menu: { ...MENU, categories }, photoUrl: String });
-    const parts = [...html.matchAll(/<section class="category part" id="(\d+)"/g)];
-    return parts.map(([, i]) => names[Number(i)]);
+it("has a part for the drinks, and one for the alcohol", () => {
+  const parts = (...names: string[]) => {
+    const html = pageOf(
+      ...names.map((name, i) => ({
+        id: String(i),
+        name: { fr: name.replace("*", "") },
+        items: MENU.categories[0]?.items ?? [],
+        // The website can say it, whatever the name.
+        ...(name.endsWith("*") && { site: { alcohol: true } }),
+      })),
+    );
+    return html
+      .split('<section class="part" data-part="')
+      .slice(1)
+      .map((part) => [
+        part.split('"')[0],
+        ...[...part.matchAll(/class="category" id="(\d+)"/g)].map(([, i]) => names[Number(i)]),
+      ]);
   };
-  expect(starts("Mezzés", "Boissons fraîches", "Cafés & thés", "Vins rouges", "Bières")).toEqual([
-    "Boissons fraîches",
-    "Vins rouges",
+  expect(parts("Mezzés", "Boissons fraîches", "Cafés & thés", "Vins rouges", "Bières")).toEqual([
+    ["dishes", "Mezzés"],
+    ["drinks", "Boissons fraîches", "Cafés & thés"],
+    ["alcohol", "Vins rouges", "Bières"],
   ]);
-  // Not the first one: it is under the cover.
-  expect(starts("Boissons", "Les vins", "Cocktails sans alcool", "Offres")).toEqual([
-    "Les vins",
-    "Cocktails sans alcool",
+  // What comes after the drinks stays with them.
+  expect(parts("Boissons", "Les vins", "Cocktails sans alcool", "Offres")).toEqual([
+    ["drinks", "Boissons"],
+    ["alcohol", "Les vins"],
+    ["drinks", "Cocktails sans alcool", "Offres"],
   ]);
-  expect(starts("Mezzés", "Boissons", "La cave*")).toEqual(["Boissons", "La cave*"]);
+  expect(parts("Mezzés", "La cave*")).toEqual([
+    ["dishes", "Mezzés"],
+    ["alcohol", "La cave*"],
+  ]);
   // Not only drinks, or something else.
-  expect(starts("Mezzés", "À côté & boissons", "Vinaigrettes", "The Classics", "Thés")).toEqual(["Thés"]);
+  expect(parts("Mezzés", "À côté & boissons", "Vinaigrettes", "The Classics", "Thés")).toEqual([
+    ["dishes", "Mezzés", "À côté & boissons", "Vinaigrettes", "The Classics"],
+    ["drinks", "Thés"],
+  ]);
+});
+
+it("lists the wines by colour, with a column for the bottle and one for the glass", () => {
+  const [bottle, glass] = [{ fr: "bouteille" }, { fr: "verre" }];
+  const wine = (name: string, ...amounts: number[]): Dish => ({
+    id: name,
+    name: { fr: name },
+    prices: amounts.map((amount, i) => ({ label: i ? glass : bottle, amount })),
+  });
+  const wines = (name: string, ...items: Dish[]) =>
+    words(pageOf({ id: "vins", name: { fr: name }, priceLabels: [bottle, glass], items })).replace(
+      / Allergènes.*/,
+      "",
+    );
+  const cellar = [
+    wine("Ixsir blanc", 3100, 650),
+    wine("Château Kefraya rouge 37,5 cl", 1800),
+    wine("Kefraya rosé", 3000),
+    wine("Vieilles vignes", 5000),
+    wine("Ksara rouge", 2800, 650),
+    // The colour is not at the end of its name.
+    wine("Rosé Pétula", 3100),
+  ];
+  expect(wines("Vins libanais", ...cellar)).toBe(
+    " Essai La carte Boissons alcoolisées Vins libanais" +
+      " Vin rouge bouteille verre Château Kefraya 37,5 cl 18 € Ksara 28 € 6,50 €" +
+      " Vin blanc bouteille verre Ixsir 31 € 6,50 €" +
+      " Vin rosé bouteille verre Kefraya 30 € Rosé Pétula 31 €" +
+      // Its colour is not known.
+      " Autres vins bouteille verre Vieilles vignes 50 €",
+  );
+  // One of each, or not only wines: a single list, and the names as they are.
+  expect(wines("Vins", ...cellar.slice(0, 3))).toContain("Vins bouteille verre Ixsir blanc 31 € 6,50 €");
+  expect(wines("Vins et bières", ...cellar)).toContain("Vins et bières bouteille verre Ixsir blanc 31 €");
 });
 
 it("puts the size before each price when there are several", () => {
@@ -75,6 +126,18 @@ it("puts the size before each price when there are several", () => {
     { label: { fr: "XL" }, amount: 1200 },
   ];
   expect(words(page(() => ({ prices })))).toContain("Reine L 9 € XL 12 €");
+  // Only one: what it is for.
+  const person = [{ label: { fr: "/ pers." }, amount: 1800 }];
+  expect(words(page(() => ({ prices: person })))).toContain("Reine 18 € / pers.");
+});
+
+it("sets the size of a drink apart from its name", () => {
+  const names = (name: string) =>
+    [...page(() => ({ name: { fr: name } })).matchAll(/<h3 class="name">(.*?)<\/h3>/g)].map(
+      ([, html]) => html,
+    );
+  // The last one is the drink.
+  expect(names("Évian 50 cl")).toEqual([...new Array(4).fill("Évian 50 cl"), "Évian <small>50 cl</small>"]);
 });
 
 it("explains the icons it shows, under the last dishes", () => {

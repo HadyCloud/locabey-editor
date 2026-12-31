@@ -50,7 +50,7 @@ export function PdfForm({ fileUrl }: { fileUrl: string }) {
               {creating
                 ? "Quelques secondes…"
                 : error ||
-                  "Toute votre carte en PDF, avec ses photos, au format A4 et dans le style de votre site."}
+                  "Toute votre carte en PDF, avec les photos des plats, au format A4 et dans le style de votre site."}
             </p>
             <button type="submit" disabled={creating} className={buttonClass("primary", "shrink-0")}>
               {creating ? (

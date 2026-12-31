@@ -39,28 +39,41 @@ h1, h2, h3 { font-weight: 600; text-wrap: balance; }
 .title { font: 600 12pt/1.4 var(--title); color: var(--accent); }
 .title em { font-style: normal; }
 
-.category { margin-bottom: 6mm; zoom: var(--zoom, 1); }
-.part { break-before: page; }
-.heading { break-after: avoid; break-inside: avoid; }
+/* counter(category): its number in the menu. */
+main { counter-reset: category; }
+.category { counter-increment: category; margin-bottom: 6mm; zoom: var(--zoom, 1); }
+.part + .part { break-before: page; }
+/* The name of the alcoholic drinks, for a style that wants it on their first page, or on a page of its own. */
+.opening { display: none; }
+.heading, .subheading { break-after: avoid; break-inside: avoid; }
 .heading { padding-bottom: 3mm; }
 /* Room for the accent of a capital ("À côté"): out of its line, at the top of a page, it is drawn on the page before. */
-.heading, .text { padding-top: .6mm; }
+.heading, .subheading, .text { padding-top: .6mm; }
 .heading h2 { font: 600 17pt/1.2 var(--title); color: var(--accent); }
 .note { color: var(--muted); }
 .dishes { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5mm 10mm; }
 .category:not(:has(.photo, .description)) .dishes { grid-template-columns: repeat(var(--columns, 3), 1fr); gap: 2.5mm 8mm; }
 
-.dish { display: flex; gap: 4mm; align-items: center; min-width: 0; break-inside: avoid; }
-.category:not(:has(.photo)) .dish { align-items: flex-start; }
-.photo { flex: none; width: 19mm; height: 19mm; border-radius: 2.5mm; object-fit: cover; }
+/* From the top: the names of a row, and their prices, are on the same line. */
+.dish { display: flex; gap: 4mm; align-items: flex-start; min-width: 0; break-inside: avoid; }
+.photo { flex: none; width: 28mm; height: 28mm; border-radius: 2.5mm; object-fit: cover; }
 .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .line { display: flex; align-items: baseline; gap: 2mm; }
-.line::before { content: ""; order: 1; flex: 1 0 3mm; border-bottom: .3mm dotted var(--line); }
+/* The dots take what the name leaves. Less than 3 mm would look like a full stop: they are cut off. */
+.line::before {
+  content: "";
+  order: 1;
+  flex: 1 1 0;
+  border-bottom: .3mm dotted var(--line);
+  clip-path: inset(0 calc((3mm - 100%) * 999) 0 0);
+}
 .name { font-size: 9.6pt; line-height: 1.25; text-wrap: wrap; }
+.name small { font-size: .85em; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .price { order: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 2.5mm; font-weight: 600; }
 .price span { white-space: nowrap; }
 .price small { font-size: 7pt; font-weight: 400; color: var(--muted); }
 .price b, .addons b { font-weight: inherit; white-space: nowrap; }
+.price b { display: inline-block; min-width: var(--price-width, 0); text-align: right; }
 .description, .addons { color: var(--muted); }
 .addons::before { content: "En supplément : "; }
 .tags { display: flex; flex-wrap: wrap; gap: 0 2mm; font-size: 6.6pt; font-weight: 700; color: var(--accent); }
@@ -68,14 +81,33 @@ h1, h2, h3 { font-weight: 600; text-wrap: balance; }
 .allergens svg, .legend svg { width: 3.8mm; height: 3.8mm; }
 
 /* Without a price, no dots. */
-.line:not(:has(.price span))::before { border: 0; }
+.line:not(:has(.price b))::before { border: 0; }
+
+/* The wines by colour, and a column for each of the prices that every drink of a list has. */
+.group { margin-bottom: 5mm; }
+.group:last-child { margin-bottom: 0; }
+.subheading { display: flex; align-items: baseline; gap: 4mm; padding-bottom: 2mm; }
+.subheading h3 { flex: 1; font: 600 11pt/1.3 var(--title); }
+.category:has(.columns) .dishes { grid-template-columns: 1fr; }
+.columns, .category:has(.columns) .price {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(var(--prices), max(var(--price-width, 0mm), 13mm));
+  justify-content: end;
+  gap: 0 2.5mm;
+  text-align: right;
+}
+.columns { font-size: 7pt; color: var(--muted); }
+.columns span::first-letter { text-transform: uppercase; }
+/* A price that is none of these is not in a column. */
+.category:has(.columns) .price span:only-child { grid-column: 1 / -1; }
 
 /* Nothing but a name, like a drink: the icons go beside it. */
 .dish:not(:has(.photo, .description, .addons)) {
   .text { display: grid; grid-template-columns: auto auto 1fr auto; align-items: baseline; }
   .line { display: contents; }
   .line::before { grid-column: 3; margin: 0 2mm; }
-  .tags { grid-column: 1 / -1; }
+  .tags { grid-column: 1 / -1; order: 3; }
   .allergens { grid-column: 2; align-self: center; flex-wrap: nowrap; margin: 0 0 0 2mm; }
 }
 

@@ -34,9 +34,11 @@ export function menuPage({ name, menu, photoUrl, css }: Options): string {
     item.photo
       ? `<img class="photo" src="${esc(photoUrl(item.photo.small))}" crossorigin="anonymous" alt="">`
       : "";
-  const parts = categories.map((c) => partOf(c));
-  const sections = categories.map((c, i) =>
-    categorySection(c, menu.tags ?? {}, photo, i > 0 && parts[i] !== "dishes" && parts[i] !== parts[i - 1]),
+  const parts = partsOf(categories).map(
+    ({ kind, categories }) => `<section class="part" data-part="${kind}">
+${kind === "alcohol" ? '<header class="opening"><h2>Boissons alcoolisées</h2></header>' : ""}
+${categories.map((c) => categorySection(c, menu.tags ?? {}, photo)).join("\n")}
+</section>`,
   );
   return `<!doctype html>
 <html lang="fr">
@@ -50,7 +52,7 @@ export function menuPage({ name, menu, photoUrl, css }: Options): string {
 <svg hidden>${allergens.map((key) => `<symbol id="allergen-${key}" viewBox="0 0 24 24"><path d="${ALLERGENS[key].icon}"/></symbol>`).join("")}</svg>
 <header class="cover"><p class="logo">${esc(name)}</p><h1 class="title">La <em>carte</em></h1></header>
 <main>
-${sections.join("\n")}
+${parts.join("\n")}
 ${legend(allergens)}
 </main>
 <script>(${prepare})()</script>
@@ -58,10 +60,25 @@ ${legend(allergens)}
 </html>`;
 }
 
-/** Drinks start a new page, alcoholic ones too. "À côté & boissons" is not only drinks: it stays with the dishes. */
-function partOf({ name, site }: Category): "dishes" | "drinks" | "alcohol" {
+type Kind = "dishes" | "drinks" | "alcohol";
+
+/** The parts of the menu, each on its own pages: the dishes, the drinks, the alcoholic ones. */
+function partsOf(categories: Category[]) {
+  const parts: { kind: Kind; categories: Category[] }[] = [];
+  for (const category of categories) {
+    const kind = kindOf(category);
+    const last = parts.at(-1);
+    // What comes after the drinks, like the offers of the week, stays on their page.
+    if (last && (kind === "dishes" || kind === last.kind)) last.categories.push(category);
+    else parts.push({ kind, categories: [category] });
+  }
+  return parts;
+}
+
+/** "À côté & boissons" is not only drinks: it stays with the dishes. */
+function kindOf({ name, site }: Category): Kind {
   // "Thé", without its accent, is also an English word: "The Classics".
-  const words = name.fr.toLowerCase().replace("thé", "thes").normalize("NFD").replace(/\p{M}/gu, "");
+  const words = plain(name.fr.toLowerCase().replace("thé", "thes"));
   const starts = (list: string) =>
     new RegExp(`^(?:(?:le|la|les|nos|notre|carte|des) )*(?:${list})s?\\b`).test(words);
   if (site?.alcohol) return "alcohol";
@@ -69,47 +86,103 @@ function partOf({ name, site }: Category): "dishes" | "drinks" | "alcohol" {
   if (words.includes("alcool") || starts(ALCOHOL)) return "alcohol";
   return starts(DRINKS) ? "drinks" : "dishes";
 }
+const plain = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const ALCOHOL = "vin|biere|cocktail|champagne|aperitif|digestif|spiritueux|liqueur|whisky|rhum|arak";
 const DRINKS = "boisson|mocktail|soft|soda|jus|smoothie|milk[- ]?shake|cafe|thes|infusion|limonade|eaux?";
 
-function categorySection(
-  category: Category,
-  tags: Record<string, string>,
-  photo: (item: Item) => string,
-  newPart: boolean,
-) {
-  return `<section class="category${newPart ? " part" : ""}" id="${category.id}"${data(category.site)}>
-<header class="heading"><h2>${esc(category.name.fr)}</h2>${paragraph("note", category.note?.fr)}</header>
-<div class="dishes">
-${category.items.map((item) => dish(item, tags, photo(item))).join("\n")}
-</div>
+function categorySection(category: Category, tags: Record<string, string>, photo: (item: Item) => string) {
+  const kind = kindOf(category);
+  // The prices every drink of the list has ("bouteille", "verre") are named once, each above its column.
+  const labels = kind === "dishes" ? [] : (category.priceLabels ?? []).map((label) => label.fr);
+  const columns = labels.length > 1 ? labels : [];
+  const heads = columns.length
+    ? `<p class="columns">${columns.map((label) => `<span>${esc(label)}</span>`).join(" ")}</p>`
+    : "";
+  const list = (items: Item[]) => `<div class="dishes">
+${items.map((item) => dish(item, { kind, tags, photo: kind === "dishes" ? photo(item) : "", columns })).join("\n")}
+</div>`;
+  const wines = kind === "alcohol" ? winesByColour(category) : [];
+  return `<section class="category" id="${category.id}"${data(category.site)}${heads && ` style="--prices: ${columns.length}"`}>
+<header class="heading"><h2>${esc(category.name.fr)}</h2>${paragraph("note", category.note?.fr)}${wines.length ? "" : heads}</header>
+${
+  wines
+    .map(
+      ({ title, items }) => `<section class="group">
+<header class="subheading"><h3>${title}</h3>${heads}</header>
+${list(items)}
+</section>`,
+    )
+    .join("\n") || list(category.items)
+}
 </section>`;
 }
 
-function dish(item: Item, tags: Record<string, string>, photo: string): string {
-  const prices = item.prices.map(({ label, amount }) => {
-    const parts = [label && `<small>${esc(label.fr)}</small>`, `<b>${formatAmount(amount)}</b>`].filter(
-      Boolean,
+/**
+ * A list of wines as on a wine list, by colour. The colour is a word of their name, which goes without it when it is
+ * only that: "Château Kefraya rouge" is "Château Kefraya" under "Vin rouge", "Rosé Pétula" stays as it is.
+ */
+function winesByColour({ name, items }: Category): { title: string; items: Item[] }[] {
+  const words = plain(name.fr);
+  if (!/\bvins?\b/.test(words) || /&|\bet\b/.test(words)) return [];
+  const colourOf = (item: Item) => {
+    const found = ["rouge", "blanc", "rosé"].filter((c) =>
+      new RegExp(`\\b${plain(c)}s?\\b`).test(plain(item.name.fr)),
     );
-    // Several prices: the label tells them apart ("XL 12 €"). Only one: it says what for ("18 € / pers.").
-    return `<span>${(item.prices.length > 1 ? parts : parts.reverse()).join(" ")}</span>`;
-  });
+    return found.length === 1 ? found[0] : undefined;
+  };
+  const groups = ["rouge", "blanc", "rosé"]
+    .map((colour) => ({
+      title: `Vin ${colour}`,
+      items: items
+        .filter((item) => colourOf(item) === colour)
+        .map((item) => {
+          const fr = item.name.fr.replace(new RegExp(`\\s${colour}(?=$|\\s\\d)`), "");
+          return { ...item, name: { ...item.name, fr } };
+        }),
+    }))
+    .filter((group) => group.items.length > 0);
+  // A few wines, one of each: their names are enough.
+  if (groups.length < 2 || items.length < groups.length * 2) return [];
+  const others = items.filter((item) => !colourOf(item));
+  return others.length ? [...groups, { title: "Autres vins", items: others }] : groups;
+}
+
+type DishOptions = { kind: Kind; tags: Record<string, string>; photo: string; columns: string[] };
+
+function dish(item: Item, { kind, tags, photo, columns }: DishOptions): string {
+  const name = esc(item.name.fr);
+  const inColumns = columns.length > 0 && item.prices.every((p) => p.label && columns.includes(p.label.fr));
+  const prices = inColumns
+    ? columns.map((label) => {
+        const price = item.prices.find((p) => p.label?.fr === label);
+        return `<span>${price ? `<b>${formatAmount(price.amount)}</b>` : ""}</span>`;
+      })
+    : item.prices.map(({ label, amount }) => {
+        const parts = [label && `<small>${esc(label.fr)}</small>`, `<b>${formatAmount(amount)}</b>`].filter(
+          Boolean,
+        );
+        // Several prices: the label tells them apart ("XL 12 €"). Only one: it says what for ("18 € / pers.").
+        return `<span>${(item.prices.length > 1 ? parts : parts.reverse()).join(" ")}</span>`;
+      });
   const marks = (item.tags ?? []).map(
     (tag) => `<span data-tag="${esc(tag)}">${esc(tags[tag] ?? tag)}</span>`,
   );
   const addons = (item.addons ?? []).map((a) => `${esc(a.name.fr)} <b>+${formatAmount(a.amount)}</b>`);
   const names = (item.allergens ?? []).map((key) => ALLERGENS[key].fr);
   return `<article class="dish"${data(item.site)}>${photo}<div class="text">${[
-    marks.length && `<p class="tags">${marks.join(" ")}</p>`,
-    `<div class="line"><h3 class="name">${esc(item.name.fr)}</h3><p class="price">${prices.join(" ")}</p></div>`,
+    `<div class="line"><h3 class="name">${kind === "dishes" ? name : name.replace(VOLUME, " <small>$1</small>")}</h3><p class="price">${prices.join(" ")}</p></div>`,
     paragraph("description", item.description?.fr),
     addons.length && `<p class="addons">${addons.join(", ")}</p>`,
+    marks.length && `<p class="tags">${marks.join(" ")}</p>`,
     names.length &&
       `<p class="allergens" role="img" aria-label="Allergènes : ${names.join(", ")}">${(item.allergens ?? []).map(icon).join("")}</p>`,
   ]
     .filter(Boolean)
     .join("")}</div></article>`;
 }
+
+/** The size of a drink, at the end of its name: "Arak 6 cl". */
+const VOLUME = /\s(\d+(?:,\d+)?\s?(?:cl|ml|l))$/i;
 
 /** An icon says nothing to who sees it for the first time, and the law asks for words. */
 function legend(allergens: Allergen[]): string {
