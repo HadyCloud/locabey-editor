@@ -53,7 +53,6 @@ h1, h2, h3 { font-weight: 600; text-wrap: balance; }
 .dish { display: flex; gap: 4mm; align-items: center; min-width: 0; break-inside: avoid; }
 .category:not(:has(.photo)) .dish { align-items: flex-start; }
 .photo { flex: none; width: 19mm; height: 19mm; border-radius: 2.5mm; object-fit: cover; }
-.photo, .dish::before { zoom: var(--photo, 1); }
 .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .line { display: flex; align-items: baseline; gap: 2mm; }
 .line::before { content: ""; order: 1; flex: 1 0 3mm; border-bottom: .3mm dotted var(--line); }

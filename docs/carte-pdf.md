@@ -67,24 +67,23 @@ The style comes after the common one, so it only says what changes. A good part 
 
 ## Where each page starts
 
-[`layout.ts`](../src/pdf/layout.ts) decides it in the page, once the photos and the fonts are there, with four rules:
+[`layout.ts`](../src/pdf/layout.ts) decides it in the page, once the photos and the fonts are there, with five rules:
 
+- **Everything has the same size on every page**, dishes, titles and photos. It is the size of the stylesheet, or up to
+  8 % more or less for the whole menu when the pages are better filled that way. A page with few dishes has them further
+  apart (8 mm more at most, 12 mm in a list of names and prices), never larger, and what is left stays empty.
 - **Drinks start a new page, and so do alcoholic drinks** (`.part`). The name of the category tells: "Boissons",
   "Cafés", "Vins"… "À côté & boissons" is not only drinks: it stays with the dishes. For a name that does not tell, like
   "La cave", `"site": { "alcohol": true }` on the category does.
-- **No page is left half empty.** It tries the dishes at many sizes, from 88 % to 140 % (180 % for a list of drinks), and
-  keeps the size that fills the pages best. What is left goes between the rows, then into larger photos.
-- **A category stays whole when it can.** Otherwise it is cut between two rows, with at least two rows on each page, and
-  its title is not repeated.
+- **A category stays whole**, unless that leaves a large part of a page empty, or it is longer than a page. It is then cut
+  between two rows, with at least two rows on each page, and its title is not repeated.
 - **The legend** is at the bottom of the last page.
 
 For the style, this means:
 
-- **`--zoom`**, on each `.category`, is the size it got: 1 is the size of the stylesheet. Everything in it follows, so a
-  length that has to match something outside, like a band between the two sides of a frame, is divided by it:
-  `margin: 0 calc(6mm / var(--zoom, 1))`.
-- **`--photo`** is the size of the photos on that page, and of a `.dish::before`: the empty frame that stands for a photo
-  is drawn there.
+- **`--zoom`** is the size the menu got, from 0.92 to 1.08: 1 is the size of the stylesheet. Everything in a category
+  follows, so a length that has to match something outside, like a band between the two sides of a frame, is divided by
+  it: `margin: 0 calc(6mm / var(--zoom, 1))`.
 - **`--columns`** is the number of columns of a category that has only names and prices.
 - **Leave the page breaks alone**: no `break-before`, `break-after` or `break-inside`.
 
