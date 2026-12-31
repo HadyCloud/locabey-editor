@@ -32,12 +32,14 @@ export function NavLink({
         if (pathname !== href) return;
         e.preventDefault();
         window.scrollTo(0, 0);
+        // What scrolls on the page of the allergens.
+        document.querySelector(".app-shell")?.scrollTo(0, 0);
       }}
       aria-current={active ? "page" : undefined}
       className={cx(
         "flex items-center justify-center whitespace-nowrap font-semibold",
-        "max-sm:min-w-0 max-sm:flex-1 max-sm:flex-col max-sm:gap-0.5 max-sm:text-xs",
-        "sm:min-h-9 sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:text-sm sm:transition-colors",
+        "max-sm:min-w-11 max-sm:flex-auto max-sm:flex-col max-sm:gap-0.5 max-sm:text-xs max-[22rem]:text-[0.6875rem]",
+        "sm:min-h-9 sm:gap-1.5 sm:rounded-full sm:px-2.5 sm:text-sm sm:transition-colors md:px-3.5",
         active
           ? "text-brand-ink sm:bg-surface sm:shadow-[0_1px_2px_rgb(0_0_0/0.25)]"
           : "max-sm:text-muted sm:text-white/85 sm:hover:bg-white/10 sm:hover:text-white",
@@ -55,7 +57,7 @@ function TabIcon({ active, children }: { active: boolean; children: ReactNode })
   return (
     <span
       className={cx(
-        "grid place-items-center max-sm:h-7 max-sm:w-14 max-sm:rounded-full max-sm:transition-colors [&_svg]:size-5.5 sm:[&_svg]:size-4",
+        "grid place-items-center max-sm:h-7 max-sm:w-full max-sm:max-w-14 max-sm:rounded-full max-sm:transition-colors [&_svg]:size-5.5 sm:[&_svg]:size-4",
         (active || pending) && "max-sm:bg-brand-soft",
         pending && "animate-pulse motion-reduce:animate-none",
       )}

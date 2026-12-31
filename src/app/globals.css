@@ -145,4 +145,191 @@
       radial-gradient(48rem 34rem at -14% 112%, rgb(169 62 98 / 0.4), transparent 62%),
       linear-gradient(150deg, var(--header-from), var(--header-to));
   }
+
+  /*
+   * The table of allergens: a row per dish, a box per allergen. The names of both stay in sight, and a box fills its
+   * cell, so that a thumb does not miss it.
+   */
+  .app-shell {
+    --side: max(1rem, env(safe-area-inset-left));
+    --name: calc(7.75rem + var(--side));
+    /* On a phone, half a column says that there are others. */
+    --box: calc((100vw - var(--name)) / 4.5);
+    --row: 4rem;
+    /* What stays at the top of the screen above the table: the header of the page, where there is room for it. */
+    --top: 0rem;
+  }
+  @media (width < 22rem) {
+    .app-shell {
+      --box: calc((100vw - var(--name)) / 3.5);
+    }
+  }
+  @media (width >= 40rem) {
+    .app-shell {
+      --name: calc(12rem + var(--side));
+      --box: 3.5rem;
+    }
+  }
+  @media (width >= 40rem) and (height >= 30rem) {
+    .app-shell {
+      --top: 7.25rem;
+    }
+  }
+  @media (width >= 64rem) {
+    .app-shell {
+      --name: 16rem;
+      --row: 3.5rem;
+      --top: 7.25rem;
+    }
+  }
+  .tick-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: left;
+  }
+  .tick-table :is(th, td) {
+    position: relative;
+    height: var(--row);
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .tick-table .names {
+    position: sticky;
+    left: 0;
+    z-index: 10;
+    width: var(--name);
+    padding: 0.375rem 0.5rem 0.375rem var(--side);
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+    overflow-wrap: break-word;
+  }
+  .tick-table thead :is(th, td) {
+    position: sticky;
+    top: var(--top);
+    z-index: 20;
+    height: 4.25rem;
+    border-bottom-color: var(--line-strong);
+  }
+  .tick-table thead .names {
+    z-index: 30;
+  }
+  .tick-table thead th {
+    padding-top: 0.5rem;
+    color: var(--ink-2);
+    font-size: 0.6875rem;
+    line-height: 0.8125rem;
+    font-weight: 600;
+    text-align: center;
+    vertical-align: top;
+  }
+  .tick-table .category > * {
+    height: 3.5rem;
+    background: var(--surface-3);
+  }
+  .tick-table input {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    appearance: none;
+    cursor: pointer;
+    /* Two boxes ticked one after the other are not a double tap, which zooms in. */
+    touch-action: manipulation;
+  }
+  .tick-table input:focus-visible {
+    outline: none;
+  }
+  .tick-table input:focus-visible::before {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .tick-table input::before {
+    content: "";
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 0.5rem;
+    background: var(--field) center / 1rem no-repeat;
+  }
+  .tick-table input:is(:checked, :indeterminate)::before {
+    border-color: var(--brand);
+    background-color: var(--brand);
+  }
+  .tick-table input:checked::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5'/%3E%3C/svg%3E");
+  }
+  .tick-table input:indeterminate::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='white' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E");
+  }
+
+  /*
+   * Where its columns do not fit, the table is as wide as it needs and the whole page scrolls, both ways, with a single
+   * scroll: a table that scrolls inside a page traps the thumb. What is around the table does not move sideways.
+   */
+  @media (width < 64rem) {
+    .app-shell:has(.tick-table) {
+      display: grid;
+      grid-template-columns: max-content;
+      align-content: start;
+      height: 100dvh;
+      overflow: auto;
+      overscroll-behavior-x: contain;
+      /* A box reached with the keyboard is not left under what stays in sight. */
+      scroll-padding: calc(var(--top) + 4.25rem) 0 calc(var(--tab-bar) + 5.5rem) var(--name);
+    }
+    .tick-frame {
+      width: max-content;
+      margin-inline: calc(-1 * var(--side));
+      padding-right: env(safe-area-inset-right);
+    }
+    .tick-table {
+      width: max(100vw, var(--name) + 14 * var(--box));
+    }
+    .tick-table .names {
+      box-shadow: 8px 0 10px -10px rgb(46 10 24 / 0.5);
+    }
+    .tick-page > :not(.tick-frame) {
+      position: sticky;
+      left: var(--side);
+      width: calc(100vw - 2 * var(--side));
+    }
+  }
+  @media (width >= 64rem) {
+    html:has(.tick-table) {
+      /* The header of the page and the one of the table; the bar at the bottom. */
+      scroll-padding-block: 11.5rem 5.5rem;
+    }
+    .tick-frame {
+      overflow: clip;
+      border-inline-width: 1px;
+      border-radius: 1.25rem;
+    }
+    .tick-table .names {
+      padding-left: 1rem;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+  }
+}
+
+/* In the layer of the utilities: the header has some. */
+@layer utilities {
+  @media (width < 64rem) {
+    .app-shell:has(.tick-table) > .app-header {
+      position: sticky;
+      left: 0;
+      z-index: 20;
+      width: 100vw;
+    }
+  }
+  /* A phone held sideways: the header would leave room for two dishes. */
+  @media (width < 64rem) and (height < 30rem) {
+    .app-shell:has(.tick-table) > .app-header {
+      top: auto;
+    }
+  }
 }

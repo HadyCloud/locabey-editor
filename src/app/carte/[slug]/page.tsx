@@ -6,6 +6,7 @@ import { AllergenIcons } from "@/components/Allergens";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { OpenLink } from "@/components/OpenLink";
 import { PublicationProgress } from "@/components/PublicationProgress";
+import { PublishBar } from "@/components/PublishBar";
 import { PUBLICATION_ERROR, publicationDate } from "@/components/publications";
 import { Badge, buttonClass, Card, cx, Notice, PageTitle } from "@/components/ui";
 import { type Change, listChanges } from "@/menu/changes";
@@ -61,6 +62,14 @@ export default async function MenuPage({ params }: { params: Promise<{ slug: str
           </Notice>
         )}
         {last && status && <LastPublication slug={slug} publication={last} status={status} admin={admin} />}
+        {menu && !menu.categories.some((c) => c.items.some((item) => item.allergens)) && (
+          <Notice>
+            Aucun allergène n&apos;est coché : votre site n&apos;en affiche pas encore.{" "}
+            <Link href={`${base}/allergens`} className="font-semibold underline underline-offset-2">
+              Remplir le tableau
+            </Link>
+          </Notice>
+        )}
       </div>
 
       {menu && (
@@ -90,19 +99,7 @@ export default async function MenuPage({ params }: { params: Promise<{ slug: str
         </>
       )}
 
-      {changes.length > 0 && (
-        <div className="sticky bottom-[calc(var(--tab-bar)+0.75rem)] z-10 mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-ink px-4 py-3 text-canvas shadow-pop">
-          <p className="text-sm">
-            <strong className="font-semibold">
-              {changes.length} changement{changes.length > 1 ? "s" : ""}
-            </strong>{" "}
-            à publier
-          </p>
-          <OpenLink href={`${base}/publish`} className={buttonClass("primary", "min-h-10")}>
-            Voir et publier
-          </OpenLink>
-        </div>
-      )}
+      {changes.length > 0 && <PublishBar changes={changes.length} href={`${base}/publish`} />}
     </div>
   );
 }

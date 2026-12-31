@@ -7,6 +7,7 @@ import {
   useActionState,
   useContext,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useSyncExternalStore,
@@ -19,27 +20,22 @@ const PendingContext = createContext(false);
 
 const never = () => () => {};
 /** False until the scripts of the page run: before that, a click cannot ask for a confirmation. */
-const useReady = () =>
+export const useReady = () =>
   useSyncExternalStore(
     never,
     () => true,
     () => false,
   );
 
-/** Asks before a link of the page (the tabs are always under the thumb) throws away what the form contains. */
-function useConfirmLeave(enabled: boolean, state: ActionState) {
-  const ref = useRef<HTMLFormElement>(null);
-  const saved = useRef<string>(null);
+/** Asks before a link of the page (the tabs are always under the thumb) throws away what is not saved. */
+export function useConfirmLeave(unsaved: () => boolean) {
+  const loses = useEffectEvent(unsaved);
   useEffect(() => {
-    const form = ref.current;
-    if (!enabled || !form) return;
-    const content = () => JSON.stringify([...new FormData(form)]);
-    if (saved.current === null || state.status === "ok") saved.current = content();
     const ask = (e: MouseEvent) => {
       const link = e.target instanceof Element && e.target.closest("a");
       const stays = !link || link.pathname === window.location.pathname;
       const newTab = link && (link.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey);
-      if (stays || newTab || content() === saved.current) return;
+      if (stays || newTab || !loses()) return;
       if (window.confirm("Quitter sans enregistrer ? Ce que vous avez changé sur cette page sera perdu."))
         return;
       e.preventDefault();
@@ -48,8 +44,20 @@ function useConfirmLeave(enabled: boolean, state: ActionState) {
     // Before React sees the click.
     window.addEventListener("click", ask, true);
     return () => window.removeEventListener("click", ask, true);
-  }, [enabled, state]);
-  return ref;
+  }, []);
+}
+
+const contentOf = (form: HTMLFormElement | null) => form && JSON.stringify([...new FormData(form)]);
+
+/** The same for a form, compared with what it contained when it was shown, or saved for the last time. */
+function useConfirmLeaveForm(enabled: boolean, state: ActionState) {
+  const form = useRef<HTMLFormElement>(null);
+  const saved = useRef<string>(null);
+  useEffect(() => {
+    if (saved.current === null || state.status === "ok") saved.current = contentOf(form.current);
+  }, [state]);
+  useConfirmLeave(() => enabled && contentOf(form.current) !== saved.current);
+  return form;
 }
 
 /**
@@ -69,7 +77,7 @@ export function ActionForm({
   confirmLeave?: boolean;
 }) {
   const [state, dispatch, pending] = useActionState(action, { status: "idle" } as ActionState);
-  const form = useConfirmLeave(confirmLeave, state);
+  const form = useConfirmLeaveForm(confirmLeave, state);
   return (
     <form
       ref={form}

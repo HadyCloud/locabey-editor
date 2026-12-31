@@ -1,8 +1,8 @@
-import { Undo2 } from "lucide-react";
+import { ChevronDown, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { BackLink } from "@/components/BackLink";
 import { ActionForm, SubmitButton } from "@/components/forms";
-import { Badge, buttonClass, Card, Notice, PageTitle } from "@/components/ui";
+import { Badge, buttonClass, Card, cx, Notice, PageTitle } from "@/components/ui";
 import { type Change, type Conflict, listChanges } from "@/menu/changes";
 import { requireSite } from "@/sites/access";
 import { fingerprint, openDraft } from "@/sites/publish";
@@ -50,43 +50,42 @@ export default async function PublishPage({ params }: { params: Promise<{ slug: 
   );
 }
 
+/** More dishes than that with nothing new but their allergens are folded: the button to publish stays within reach. */
+const MANY = 3;
+
 function Changes({ slug, changes, blocked }: { slug: string; changes: Change[]; blocked: boolean }) {
   const jumps = changes.flatMap((c) => c.jumps.map((jump) => `${c.name} : ${jump}`));
+  const allergens = changes.filter((c) => c.allergensOnly);
+  const folded = allergens.length > MANY;
+  const shown = folded ? changes.filter((c) => !c.allergensOnly) : changes;
+  const list =
+    "divide-y divide-line overflow-hidden rounded-[1.25rem] border border-line bg-surface shadow-card";
   return (
     <div className="space-y-4">
       <p className="-mt-2 text-sm text-muted">Voici ce qui va changer sur votre site.</p>
-      <ul className="divide-y divide-line overflow-hidden rounded-[1.25rem] border border-line bg-surface shadow-card">
-        {changes.map((change) => (
-          <li key={`${change.kind}-${change.id}`} className="flex items-start gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-ink">{change.name}</span>
-                <Badge tone={KIND[change.kind].tone}>{KIND[change.kind].label}</Badge>
-              </div>
-              {change.kind === "order" ? (
-                <p className="mt-1 text-sm text-ink-2">Les plats changent de place.</p>
-              ) : (
-                <p className="text-xs text-muted">{change.category}</p>
-              )}
-              {change.details.length > 0 && (
-                <ul className="mt-1 text-sm text-ink-2">
-                  {change.details.map((detail) => (
-                    <li key={detail} className="first-letter:uppercase">
-                      {detail}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <ActionForm action={revertAction.bind(null, slug, { kind: change.kind, id: change.id })}>
-              <SubmitButton variant="ghost" className="min-h-10 px-3" pendingLabel="…">
-                <Undo2 aria-hidden="true" />
-                Annuler
-              </SubmitButton>
-            </ActionForm>
-          </li>
-        ))}
-      </ul>
+      {shown.length > 0 && (
+        <ul className={list}>
+          {shown.map((change) => (
+            <ChangeRow key={`${change.kind}-${change.id}`} slug={slug} change={change} />
+          ))}
+        </ul>
+      )}
+      {folded && (
+        <details className={cx("group", list)}>
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold text-ink [&::-webkit-details-marker]:hidden">
+            <span className="flex-1">Allergènes de {allergens.length} plats</span>
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            />
+          </summary>
+          <ul className="divide-y divide-line">
+            {allergens.map((change) => (
+              <ChangeRow key={change.id} slug={slug} change={change} />
+            ))}
+          </ul>
+        </details>
+      )}
 
       <ActionForm action={publishAction.bind(null, slug)} className="space-y-4">
         <input type="hidden" name="seen" value={fingerprint(changes)} />
@@ -125,6 +124,39 @@ function Changes({ slug, changes, blocked }: { slug: string; changes: Change[]; 
         </SubmitButton>
       </ActionForm>
     </div>
+  );
+}
+
+function ChangeRow({ slug, change }: { slug: string; change: Change }) {
+  return (
+    <li className="flex items-start gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-ink">{change.name}</span>
+          <Badge tone={KIND[change.kind].tone}>{KIND[change.kind].label}</Badge>
+        </div>
+        {change.kind === "order" ? (
+          <p className="mt-1 text-sm text-ink-2">Les plats changent de place.</p>
+        ) : (
+          <p className="text-xs text-muted">{change.category}</p>
+        )}
+        {change.details.length > 0 && (
+          <ul className="mt-1 text-sm text-ink-2">
+            {change.details.map((detail) => (
+              <li key={detail} className="first-letter:uppercase">
+                {detail}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <ActionForm action={revertAction.bind(null, slug, { kind: change.kind, id: change.id })}>
+        <SubmitButton variant="ghost" className="min-h-10 px-3" pendingLabel="…">
+          <Undo2 aria-hidden="true" />
+          Annuler
+        </SubmitButton>
+      </ActionForm>
+    </li>
   );
 }
 
