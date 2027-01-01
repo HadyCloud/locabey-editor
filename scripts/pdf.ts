@@ -44,10 +44,7 @@ await page.route(`${PHOTOS}**`, (route) =>
 );
 await page.setContent(html);
 await page.waitForSelector(READY);
-const planned = await page.$$eval(
-  ".category, .dishes",
-  (all) => 1 + all.filter((e) => getComputedStyle(e).breakBefore === "page").length,
-);
+const planned = Number(await page.getAttribute("body", "data-sheets"));
 const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
 await browser.close();
 

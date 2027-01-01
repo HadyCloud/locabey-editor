@@ -5,7 +5,7 @@ import { MENU } from "../menu-fixture";
 
 /** The plain look: the width and the height between its margins, on an A4 sheet, and the height of what it draws. */
 const [WIDTH, HEIGHT] = [696, 1013];
-const USUAL = { ".category h2": 27, ".name": 16, ".photo": 72 };
+const USUAL = { ".category h2": 27, ".name": 16, ".photo": 106 };
 const FULL = { description: { fr: "Tomates, persil, menthe, citron et huile d'olive, avec du pain" } };
 const PHOTO = { ...FULL, photo: { small: "photo.svg", large: "photo.svg" } };
 
@@ -20,28 +20,31 @@ const category = (name: string, count: number, dish: Partial<Item> = {}): Catego
   })),
 });
 
-type Sheet = { titles: string[]; dishes: string[]; height: number };
+type Sheet = { titles: string[]; dishes: string[]; top: number; height: number };
 
 /** The pages the script of the page made: what is on each one, and the height it takes. */
 function pagesOf(): Sheet[] {
-  const pages: Sheet[] = [];
-  let [top, page] = [0, null as Sheet | null];
-  for (const element of document.querySelectorAll<HTMLElement>(".category, .dishes, h2, .dish, .legend")) {
+  // The first one has the cover.
+  let page: Sheet = { titles: [], dishes: [], top: 0, height: 0 };
+  const pages = [page];
+  const start = (top: number) => {
+    page = { titles: [], dishes: [], top, height: 0 };
+    pages.push(page);
+  };
+  const blocks = ".cover, .part, .opening, .category, .group, .dishes, h2, .dish, .legend";
+  for (const element of document.querySelectorAll<HTMLElement>(blocks)) {
     const box = element.getBoundingClientRect();
-    if (!page || getComputedStyle(element).breakBefore === "page") {
-      // The first one has the cover.
-      if (page) top = box.top;
-      page = { titles: [], dishes: [], height: 0 };
-      pages.push(page);
-    }
+    const { breakBefore, breakAfter } = getComputedStyle(element);
+    if (breakBefore === "page") start(box.top);
+    if (breakAfter === "page") start(box.bottom);
     if (element.matches(".category h2")) page.titles.push(element.textContent);
     if (element.matches(".dish")) page.dishes.push(element.querySelector("h3")?.textContent ?? "");
-    if (element.matches(".dish, .legend")) page.height = Math.max(page.height, box.bottom - top);
+    if (element.matches(".dish, .legend")) page.height = Math.max(page.height, box.bottom - page.top);
   }
   return pages;
 }
 
-async function open(page: Page, categories: Category[]) {
+async function open(page: Page, categories: Category[], css?: string) {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.route("**/*", (route) => route.abort());
   await page.route("**/photo.svg", (route) =>
@@ -52,8 +55,16 @@ async function open(page: Page, categories: Category[]) {
     }),
   );
   const photoUrl = (path: string) => `https://photos.example/${path}`;
-  await page.setContent(menuPage({ name: "Essai", menu: { ...MENU, categories }, photoUrl }));
+  await page.setContent(menuPage({ name: "Essai", menu: { ...MENU, categories }, photoUrl, css }));
   await page.locator(READY).waitFor();
+}
+
+/** As many sheets of paper as the script of the page planned. */
+async function print(page: Page): Promise<number> {
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
+  const sheets = pdf.match(/\/Type\s*\/Page\b/g)?.length ?? 0;
+  expect(await page.locator("body").getAttribute("data-sheets")).toBe(String(sheets));
+  return sheets;
 }
 
 /** Titles, names and photos have the same size on every page, 8 % away at most from the one of the style. */
@@ -83,8 +94,7 @@ for (const [what, categories] of [
     await open(page, categories);
     await expectOneSize(page);
     const pages = await page.evaluate(pagesOf);
-    const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
-    expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(pages.length);
+    expect(await print(page)).toBe(pages.length);
 
     // Every category is named once, and every dish is there, in order.
     expect(pages.flatMap((p) => p.titles)).toEqual(categories.map((c) => c.name.fr));
@@ -109,7 +119,7 @@ for (const [what, categories] of [
 
 test("a page with few dishes has them further apart, not larger", async ({ page }) => {
   await open(page, [
-    category("Wraps", 18, PHOTO),
+    category("Wraps", 14, PHOTO),
     category("Pizzas", 6, PHOTO),
     category("Desserts", 2, PHOTO),
     category("Boissons", 8),
@@ -124,4 +134,110 @@ test("a page with few dishes has them further apart, not larger", async ({ page 
     }),
   );
   expect(pizzas).toBeGreaterThan(wraps * 1.5);
+});
+
+test("a list of drinks has fewer columns when its names are long", async ({ page }) => {
+  const drinks = (name: string) => category("Boissons", 48, { name: { fr: name } });
+  for (const [name, columns] of [
+    ["Eau 50 cl", 3],
+    ["Eau minérale gazeuse des montagnes 50 cl", 2],
+  ] as const) {
+    await open(page, [category("Mezzés", 8, FULL), drinks(name)]);
+    const names = await page.locator("#boissons .name").evaluateAll((all) =>
+      all.map((element) => {
+        const { left, height } = element.getBoundingClientRect();
+        return { left: Math.round(left), lines: Math.round(height / 16) };
+      }),
+    );
+    expect(new Set(names.map(({ left }) => left)).size, name).toBe(columns);
+    expect(
+      names.filter(({ lines }) => lines > 1),
+      name,
+    ).toEqual([]);
+  }
+});
+
+const wine = (name: string, i: number, ...amounts: number[]): Item => ({
+  id: `${name}-${i}`,
+  name: { fr: `Château ${i} ${name}` },
+  prices: amounts.map((amount, i) => ({ label: { fr: ["bouteille", "verre"][i] ?? "" }, amount })),
+});
+
+test("a wine list: one column for the bottle, one for the glass, and a page starts with a colour", async ({
+  page,
+}) => {
+  const wines = (["rouge", "blanc", "rosé"] as const).flatMap((colour) =>
+    Array.from({ length: 24 }, (_, i) => wine(colour, i, 3000, ...(i % 3 ? [] : [650]))),
+  );
+  const cellar: Category = {
+    id: "vins",
+    name: { fr: "Vins" },
+    priceLabels: [{ fr: "bouteille" }, { fr: "verre" }],
+    items: wines,
+  };
+  await open(page, [category("Mezzés", 8, FULL), cellar]);
+  await print(page);
+
+  // Every price is under the name of its column.
+  const ends = await page
+    .locator("#vins .columns, #vins .price")
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        [...row.children].map((column) => Math.round(column.getBoundingClientRect().right)).join(" "),
+      ),
+    );
+  expect(new Set(ends).size).toBe(1);
+  const pages = await page.evaluate(pagesOf);
+  expect(pages.map(({ dishes }) => dishes[0])).toEqual(["Mezzés 1", "Château 0", "Château 0", "Château 0"]);
+});
+
+test("every price tag has the same width, but where the style gives another one", async ({ page }) => {
+  const prices = (...amounts: number[]) =>
+    amounts.map((amount, i) => ({ ...wine("plat", i), ...FULL, prices: [{ amount }] }));
+  await open(
+    page,
+    [
+      { id: "plats", name: { fr: "Plats" }, items: prices(900, 1250, 700) },
+      { id: "desserts", name: { fr: "Desserts" }, items: prices(12500, 450) },
+      { id: "offres", name: { fr: "Offres" }, items: prices(123450, 900) },
+    ],
+    "#offres { --price-width: 0px }",
+  );
+  const widths = (id: string) =>
+    page
+      .locator(`#${id} .price b`)
+      .evaluateAll((all) => all.map((tag) => Math.round(tag.getBoundingClientRect().width * 10) / 10));
+  const [first = 0, ...others] = [...(await widths("plats")), ...(await widths("desserts"))];
+  expect(first).toBeGreaterThan(30);
+  expect(others).toEqual(others.map(() => first));
+  const [large = 0, small = 0] = await widths("offres");
+  expect(large).toBeGreaterThan(first);
+  expect(small).toBeLessThan(first);
+});
+
+test("a style can move dishes, and give a part, its title or the cover pages of their own", async ({
+  page,
+}) => {
+  const wines = category("Vins", 30, FULL);
+  wines.items[3] = { ...wines.items[3], site: { last: true } } as Item;
+  const ownPage = "{ display: block; page: cover; break-after: page; height: 297mm; padding: 0; }";
+  await open(
+    page,
+    [category("Mezzés", 16, PHOTO), category("Boissons", 40), category("Bières", 12, FULL), wines],
+    `@page cover { margin: 0; }
+    .cover, .opening ${ownPage}
+    @page drinks { margin-bottom: 110mm; }
+    [data-part="drinks"] .category { page: drinks; }
+    #vins { order: -1; }
+    [data-last] { order: 1; }`,
+  );
+  const pages = await page.evaluate(pagesOf);
+  expect(await print(page)).toBe(pages.length);
+  expect(pages.map((p) => p.titles)).toEqual([[], ["Mezzés"], ["Boissons"], [], ["Vins", "Bières"]]);
+  const names = pages.flatMap((p) => p.dishes);
+  expect(names.slice(names.indexOf("Vins 30"), names.indexOf("Bières 1"))).toEqual(["Vins 30", "Vins 4"]);
+  // 110 mm at the bottom instead of 15.
+  for (const { dishes, height } of pages) {
+    expect(height).toBeLessThan(dishes[0]?.startsWith("Boissons") ? HEIGHT - 359 : HEIGHT);
+  }
 });
